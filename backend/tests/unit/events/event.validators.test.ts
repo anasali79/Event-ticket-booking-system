@@ -3,7 +3,11 @@ import request from 'supertest';
 import { DOMAIN_LIMITS, ERROR_CODES, EVENT_CATEGORIES } from '../../../src/common/constants';
 import { createErrorHandler } from '../../../src/middleware/errorHandler';
 import { validateBody } from '../../../src/middleware/validate';
-import { createEventSchema, updateEventSchema } from '../../../src/modules/events/event.validators';
+import {
+  createEventSchema,
+  eventSearchQuerySchema,
+  updateEventSchema,
+} from '../../../src/modules/events/event.validators';
 
 describe('Event Zod validators', () => {
   const validCreatePayload = {
@@ -179,6 +183,143 @@ describe('Event Zod validators', () => {
       expect(() => updateEventSchema.parse({ dateTime: '2026-12-25' })).toThrow();
       expect(() => updateEventSchema.parse({ eventCode: 'a' })).toThrow();
       expect(() => updateEventSchema.parse({ name: 'A' })).toThrow();
+    });
+  });
+
+  describe('eventSearchQuerySchema', () => {
+    it('should treat omitted and empty-string query params uniformly as undefined', () => {
+      const omitted = eventSearchQuerySchema.parse({});
+      const blanks = eventSearchQuerySchema.parse({
+        name: '',
+        venue: '   ',
+        category: '',
+        startDate: '',
+        endDate: '  ',
+        minPrice: '',
+        maxPrice: ' ',
+      });
+
+      expect(omitted).toEqual({});
+      expect(blanks).toEqual({
+        name: undefined,
+        venue: undefined,
+        category: undefined,
+        startDate: undefined,
+        endDate: undefined,
+        minPrice: undefined,
+        maxPrice: undefined,
+      });
+    });
+
+    it('should accept trimmed single-char or regex-metacharacter name/venue and valid categories', () => {
+      for (const category of EVENT_CATEGORIES) {
+        const parsed = eventSearchQuerySchema.parse({
+          name: '  (  ',
+          venue: '  .*  ',
+          category,
+        });
+
+        expect(parsed).toEqual({
+          name: '(',
+          venue: '.*',
+          category,
+        });
+      }
+    });
+
+    it('should convert YYYY-MM-DD startDate to 00:00:00.000Z and endDate to 23:59:59.999Z inclusively', () => {
+      const parsed = eventSearchQuerySchema.parse({
+        startDate: '2026-12-25',
+        endDate: '2026-12-25',
+      });
+
+      expect(parsed.startDate?.toISOString()).toBe('2026-12-25T00:00:00.000Z');
+      expect(parsed.endDate?.toISOString()).toBe('2026-12-25T23:59:59.999Z');
+    });
+
+    it('should accept leap-year YYYY-MM-DD and full ISO-8601 datetimes with Z or +HH:MM offsets', () => {
+      const leapDay = eventSearchQuerySchema.parse({
+        startDate: '2024-02-29',
+        endDate: '2024-02-29',
+      });
+      const isoWithOffsets = eventSearchQuerySchema.parse({
+        startDate: '2026-12-25T10:00:00Z',
+        endDate: '2026-12-25T23:30:00+05:30',
+      });
+
+      expect(leapDay.startDate?.toISOString()).toBe('2024-02-29T00:00:00.000Z');
+      expect(leapDay.endDate?.toISOString()).toBe('2024-02-29T23:59:59.999Z');
+      expect(isoWithOffsets.startDate?.toISOString()).toBe('2026-12-25T10:00:00.000Z');
+      expect(isoWithOffsets.endDate?.toISOString()).toBe('2026-12-25T18:00:00.000Z');
+    });
+
+    it('should reject invalid calendar dates, non-offset datetimes, invalid categories, and startDate > endDate', () => {
+      const badDates = [
+        '2026-02-30',
+        '2025-02-29',
+        '2026-13-01',
+        '2026-00-10',
+        '2026-04-31',
+        '0050-01-01',
+        '2026-12-25T18:00:00',
+        '2026-02-30T10:00:00Z',
+        'not-a-date',
+      ];
+
+      for (const badDate of badDates) {
+        expect(() => eventSearchQuerySchema.parse({ startDate: badDate })).toThrow();
+        expect(() => eventSearchQuerySchema.parse({ endDate: badDate })).toThrow();
+      }
+
+      expect(() => eventSearchQuerySchema.parse({ category: 'CONCERT' })).toThrow();
+      expect(() => eventSearchQuerySchema.parse({ category: 'festival' })).toThrow();
+      expect(() =>
+        eventSearchQuerySchema.parse({ startDate: '2026-12-26', endDate: '2026-12-25' }),
+      ).toThrow();
+      expect(() =>
+        eventSearchQuerySchema.parse({
+          startDate: '2026-12-25T18:00:01Z',
+          endDate: '2026-12-25T18:00:00Z',
+        }),
+      ).toThrow();
+    });
+
+    it('should parse finite non-negative minPrice/maxPrice strings and reject invalid or inverted prices', () => {
+      expect(eventSearchQuerySchema.parse({ minPrice: '0', maxPrice: '0' })).toEqual({
+        minPrice: 0,
+        maxPrice: 0,
+      });
+      expect(eventSearchQuerySchema.parse({ minPrice: '.5', maxPrice: '2000000.50' })).toEqual({
+        minPrice: 0.5,
+        maxPrice: 2_000_000.5,
+      });
+
+      const badPrices = ['-1', '-0.01', 'abc', '10abc', '0x10', 'NaN', 'Infinity', '1e400'];
+      for (const badPrice of badPrices) {
+        expect(() => eventSearchQuerySchema.parse({ minPrice: badPrice })).toThrow();
+        expect(() => eventSearchQuerySchema.parse({ maxPrice: badPrice })).toThrow();
+      }
+
+      expect(() => eventSearchQuerySchema.parse({ minPrice: '500', maxPrice: '499.99' })).toThrow();
+    });
+
+    it('should reject NoSQL object-style query injection and array parameters across all query fields', () => {
+      const injectionPayloads: unknown[] = [
+        { name: { $ne: 'x' } },
+        { venue: { $regex: '.*' } },
+        { category: { $in: ['concert'] } },
+        { startDate: { $gt: '2026-01-01' } },
+        { endDate: { $lt: '2026-12-31' } },
+        { minPrice: { $gt: '0' } },
+        { maxPrice: { $lt: '100' } },
+        { name: ['Rock', 'Jazz'] },
+        { category: ['concert', 'sports'] },
+        { minPrice: ['10', '20'] },
+      ];
+
+      for (const payload of injectionPayloads) {
+        expect(() => eventSearchQuerySchema.parse(payload)).toThrow();
+      }
     });
   });
 });

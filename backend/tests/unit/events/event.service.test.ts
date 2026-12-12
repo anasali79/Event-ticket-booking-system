@@ -394,4 +394,195 @@ describe('EventService (unit)', () => {
       });
     });
   });
+
+  describe('searchEvents', () => {
+    it('should return only upcoming events sorted ascending when no date filter is provided', async () => {
+      const { service, repo } = createSut();
+
+      repo.seed({
+        eventCode: 'PAST-01',
+        name: 'Past Rock Night',
+        venue: 'Old Arena',
+        category: 'concert',
+        dateTime: new Date('2026-12-10T18:00:00.000Z'),
+        ticketPrice: 100,
+        seatsAvailable: 10,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      repo.seed({
+        eventCode: 'NOW-01',
+        name: 'Exact Now Rock',
+        venue: 'Zero Arena',
+        category: 'concert',
+        dateTime: new Date(baseNow.getTime()),
+        ticketPrice: 100,
+        seatsAvailable: 10,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      const later = repo.seed({
+        eventCode: 'FUT-02',
+        name: 'Late Rock Fest',
+        venue: 'Main Arena',
+        category: 'concert',
+        dateTime: new Date('2026-12-28T18:00:00.000Z'),
+        ticketPrice: 200,
+        seatsAvailable: 20,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      const sooner = repo.seed({
+        eventCode: 'FUT-01',
+        name: 'Early Rock Fest',
+        venue: 'Main Arena',
+        category: 'concert',
+        dateTime: new Date('2026-12-22T18:00:00.000Z'),
+        ticketPrice: 150,
+        seatsAvailable: 0,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+
+      const results = await service.searchEvents({});
+
+      expect(results.map((event) => event.id)).toEqual([sooner.id, later.id]);
+    });
+
+    it('should match partial case-insensitive name/venue and escape regex characters literally', async () => {
+      const { service, repo } = createSut();
+
+      const regexLiteralEvent = repo.seed({
+        eventCode: 'REG-01',
+        name: 'Dev .* (Alpha)',
+        venue: 'Hall [A]+',
+        category: 'conference',
+        dateTime: new Date('2026-12-23T10:00:00.000Z'),
+        ticketPrice: 100,
+        seatsAvailable: 25,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      repo.seed({
+        eventCode: 'REG-02',
+        name: 'Regular Summit',
+        venue: 'Hall B',
+        category: 'conference',
+        dateTime: new Date('2026-12-24T10:00:00.000Z'),
+        ticketPrice: 100,
+        seatsAvailable: 25,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+
+      const starMatch = await service.searchEvents({ name: '.*' });
+      const parenMatch = await service.searchEvents({ name: '(' });
+      const venueMatch = await service.searchEvents({ venue: 'hall [a]+' });
+
+      expect(starMatch.map((event) => event.id)).toEqual([regexLiteralEvent.id]);
+      expect(parenMatch.map((event) => event.id)).toEqual([regexLiteralEvent.id]);
+      expect(venueMatch.map((event) => event.id)).toEqual([regexLiteralEvent.id]);
+    });
+
+    it('should include past events when date filter covers the past and enforce inclusive date/price bounds', async () => {
+      const { service, repo } = createSut();
+
+      const pastMatch = repo.seed({
+        eventCode: 'PAST-MATCH',
+        name: 'Winter Gala',
+        venue: 'City Hall',
+        category: 'theatre',
+        dateTime: new Date('2026-12-12T00:00:00.000Z'),
+        ticketPrice: 0,
+        seatsAvailable: 10,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      const futureMatch = repo.seed({
+        eventCode: 'FUT-MATCH',
+        name: 'Winter Gala Encore',
+        venue: 'City Hall',
+        category: 'theatre',
+        dateTime: new Date('2026-12-25T23:59:59.999Z'),
+        ticketPrice: 500,
+        seatsAvailable: 15,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      repo.seed({
+        eventCode: 'OUT-PRICE',
+        name: 'Winter Gala VIP',
+        venue: 'City Hall',
+        category: 'theatre',
+        dateTime: new Date('2026-12-22T12:00:00.000Z'),
+        ticketPrice: 500.01,
+        seatsAvailable: 15,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      repo.seed({
+        eventCode: 'OUT-CAT',
+        name: 'Winter Gala Sports',
+        venue: 'City Hall',
+        category: 'sports',
+        dateTime: new Date('2026-12-22T12:00:00.000Z'),
+        ticketPrice: 200,
+        seatsAvailable: 15,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+
+      const combined = await service.searchEvents({
+        name: 'winter',
+        venue: 'city',
+        category: 'theatre',
+        startDate: new Date('2026-12-12T00:00:00.000Z'),
+        endDate: new Date('2026-12-25T23:59:59.999Z'),
+        minPrice: 0,
+        maxPrice: 500,
+      });
+
+      expect(combined.map((event) => event.id)).toEqual([pastMatch.id, futureMatch.id]);
+
+      const onlyEnd = await service.searchEvents({
+        endDate: new Date('2026-12-12T00:00:00.000Z'),
+      });
+      expect(onlyEnd.map((event) => event.id)).toEqual([pastMatch.id]);
+    });
+
+    it('should reject inverted date range, negative/non-finite price, or minPrice > maxPrice with 400 VALIDATION_ERROR', async () => {
+      const { service } = createSut();
+
+      await expect(
+        service.searchEvents({
+          startDate: new Date('2026-12-26T00:00:00.000Z'),
+          endDate: new Date('2026-12-25T23:59:59.999Z'),
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+
+      await expect(
+        service.searchEvents({ minPrice: -1 }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+
+      await expect(
+        service.searchEvents({ maxPrice: Number.NaN }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+
+      await expect(
+        service.searchEvents({ minPrice: 300, maxPrice: 200 }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+    });
+  });
 });
