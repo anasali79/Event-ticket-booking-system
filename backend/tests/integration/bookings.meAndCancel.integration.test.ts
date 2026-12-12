@@ -10,11 +10,7 @@ import { BookingService } from '../../src/modules/bookings/booking.service';
 import { EventModel } from '../../src/modules/events/event.model';
 import { MongoEventRepository } from '../../src/modules/events/event.repository';
 import { EventService } from '../../src/modules/events/event.service';
-import {
-  clearTestDatabase,
-  setupTestDatabase,
-  teardownTestDatabase,
-} from '../helpers/db';
+import { clearTestDatabase, setupTestDatabase, teardownTestDatabase } from '../helpers/db';
 
 describe('GET /api/bookings/me and POST /api/bookings/:id/cancel integration (real MongoDB)', () => {
   const fixedNow = new Date('2026-12-20T12:00:00.000Z');

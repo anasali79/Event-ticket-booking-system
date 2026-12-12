@@ -65,6 +65,22 @@ function unwrapReservedEvent(reservation: ReserveSeatsResult): EventEntity {
   }
 }
 
+function assertCancellableBooking(booking: BookingEntity | null, userId: string): BookingEntity {
+  if (!booking) {
+    throw new NotFoundError('Booking not found', ERROR_CODES.BOOKING_NOT_FOUND);
+  }
+  if (booking.userId !== userId) {
+    throw new ForbiddenError(
+      'You are not authorized to cancel this booking',
+      ERROR_CODES.NOT_BOOKING_OWNER,
+    );
+  }
+  if (booking.status === 'cancelled') {
+    throw new ConflictError('Booking is already cancelled', ERROR_CODES.BOOKING_ALREADY_CANCELLED);
+  }
+  return booking;
+}
+
 /**
  * Application service enforcing atomic ticket booking invariants and compensation rules.
  */
@@ -160,38 +176,44 @@ export class BookingService {
   public async cancelBooking(userId: string, bookingId: string): Promise<BookingEntity> {
     assertValidObjectId(bookingId, 'booking');
 
-    const existing = await this.bookingRepository.findById(bookingId);
-    if (!existing) {
-      throw new NotFoundError('Booking not found', ERROR_CODES.BOOKING_NOT_FOUND);
-    }
-    if (existing.userId !== userId) {
-      throw new ForbiddenError(
-        'You are not authorized to cancel this booking',
-        ERROR_CODES.NOT_BOOKING_OWNER,
+    const booking = assertCancellableBooking(
+      await this.bookingRepository.findById(bookingId),
+      userId,
+    );
+    const now = this.clock.now();
+    await this.assertEventNotStarted(booking.eventId, now);
+
+    const claimed = await this.bookingRepository.claimCancellation(bookingId, userId, now);
+    if (!claimed) {
+      throw new ConflictError(
+        'Booking is already cancelled',
+        ERROR_CODES.BOOKING_ALREADY_CANCELLED,
       );
     }
-    if (existing.status === 'cancelled') {
-      throw new ConflictError('Booking is already cancelled', ERROR_CODES.BOOKING_ALREADY_CANCELLED);
-    }
 
-    const event = await this.eventRepository.findById(existing.eventId);
+    await this.releaseSeatsWithCompensation(bookingId, userId, claimed, now);
+    return claimed;
+  }
+
+  private async assertEventNotStarted(eventId: string, now: Date): Promise<void> {
+    const event = await this.eventRepository.findById(eventId);
     if (!event) {
       throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
     }
-
-    const now = this.clock.now();
     if (event.dateTime.getTime() <= now.getTime()) {
       throw new ConflictError(
         'Cannot cancel booking after the event has started',
         ERROR_CODES.EVENT_ALREADY_STARTED,
       );
     }
+  }
 
-    const claimed = await this.bookingRepository.claimCancellation(bookingId, userId, now);
-    if (!claimed) {
-      throw new ConflictError('Booking is already cancelled', ERROR_CODES.BOOKING_ALREADY_CANCELLED);
-    }
-
+  private async releaseSeatsWithCompensation(
+    bookingId: string,
+    userId: string,
+    claimed: BookingEntity,
+    now: Date,
+  ): Promise<void> {
     try {
       const released = await this.eventRepository.releaseSeats(
         claimed.eventId,
@@ -205,7 +227,5 @@ export class BookingService {
       await this.bookingRepository.revertCancellation(bookingId, userId);
       throw error;
     }
-
-    return claimed;
   }
 }

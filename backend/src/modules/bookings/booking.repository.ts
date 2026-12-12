@@ -83,9 +83,7 @@ export class MongoBookingRepository implements BookingRepository {
 
   /** @inheritdoc */
   public async findByUserId(userId: string): Promise<BookingEntity[]> {
-    const docs = await BookingModel.find({ userId })
-      .sort({ bookedAt: -1, _id: -1 })
-      .exec();
+    const docs = await BookingModel.find({ userId }).sort({ bookedAt: -1, _id: -1 }).exec();
     return docs.map(toBookingEntity);
   }
 
