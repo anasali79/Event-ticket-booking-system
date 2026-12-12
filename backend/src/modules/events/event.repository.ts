@@ -75,6 +75,8 @@ export interface EventRepository {
   create(data: CreateEventRecord): Promise<EventEntity>;
   /** Finds an event by string ObjectId, or returns null when absent. */
   findById(id: string): Promise<EventEntity | null>;
+  /** Finds events matching a list of string ObjectIds. */
+  findByIds(ids: string[]): Promise<EventEntity[]>;
   /** Finds an event by normalized `eventCode`, or returns null when absent. */
   findByEventCode(eventCode: string): Promise<EventEntity | null>;
   /** Returns events with `dateTime > now`, sorted ascending by `dateTime`. */
@@ -156,6 +158,16 @@ export class MongoEventRepository implements EventRepository {
   public async findById(id: string): Promise<EventEntity | null> {
     const doc = await EventModel.findById(id).exec();
     return doc ? toEventEntity(doc) : null;
+  }
+
+  /** @inheritdoc */
+  public async findByIds(ids: string[]): Promise<EventEntity[]> {
+    const uniqueIds = Array.from(new Set(ids));
+    if (uniqueIds.length === 0) {
+      return [];
+    }
+    const docs = await EventModel.find({ _id: { $in: uniqueIds } }).exec();
+    return docs.map(toEventEntity);
   }
 
   /** @inheritdoc */

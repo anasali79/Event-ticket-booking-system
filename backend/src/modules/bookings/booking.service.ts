@@ -1,10 +1,39 @@
 import type { Clock } from '../../common/clock';
 import { ERROR_CODES } from '../../common/constants';
-import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../common/errors';
 import { calculateTotalPrice } from '../../common/money';
 import { assertValidObjectId } from '../../common/validation';
 import type { EventEntity, EventRepository, ReserveSeatsResult } from '../events/event.repository';
 import type { BookingEntity, BookingRepository } from './booking.repository';
+
+/**
+ * Compact event details attached to each item returned by `GET /api/bookings/me`.
+ */
+export interface BookingEventSummary {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  dateTime: Date;
+}
+
+/**
+ * User booking projection enriched with event summary and Clock-evaluated `canCancel` flag.
+ */
+export interface BookingWithEventSummary extends BookingEntity {
+  event: BookingEventSummary;
+  canCancel: boolean;
+}
+
+function toEventSummary(event: EventEntity): BookingEventSummary {
+  return {
+    id: event.id,
+    eventCode: event.eventCode,
+    name: event.name,
+    venue: event.venue,
+    dateTime: event.dateTime,
+  };
+}
 
 function assertValidTicketCount(tickets: number): void {
   if (
@@ -81,5 +110,102 @@ export class BookingService {
       await this.eventRepository.releaseSeats(eventId, tickets, now);
       throw error;
     }
+  }
+
+  /**
+   * Lists all bookings owned by the caller newest-first, enriched with event summary
+   * details and a deterministic `canCancel` flag evaluated against `clock.now()`.
+   *
+   * @param userId - Authenticated caller user id.
+   * @returns Bookings owned by `userId`, ordered newest-first (`bookedAt` descending).
+   * @throws {NotFoundError} When a booking references a missing event.
+   */
+  public async listMyBookings(userId: string): Promise<BookingWithEventSummary[]> {
+    const bookings = await this.bookingRepository.findByUserId(userId);
+    if (bookings.length === 0) {
+      return [];
+    }
+
+    const events = await this.eventRepository.findByIds(bookings.map((b) => b.eventId));
+    const eventsById = new Map(events.map((event) => [event.id, event]));
+    const nowMs = this.clock.now().getTime();
+
+    return bookings.map((booking) => {
+      const event = eventsById.get(booking.eventId);
+      if (!event) {
+        throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+      }
+
+      return {
+        ...booking,
+        event: toEventSummary(event),
+        canCancel: booking.status === 'confirmed' && event.dateTime.getTime() > nowMs,
+      };
+    });
+  }
+
+  /**
+   * Cancels a confirmed booking owned by the caller before the event starts.
+   * Atomically claims status `'confirmed' -> 'cancelled'` before releasing seats, and
+   * reverts the claim if seat restoration fails.
+   *
+   * @param userId - Authenticated caller user id (must match `booking.userId`).
+   * @param bookingId - Target booking ObjectId string.
+   * @returns Updated cancelled booking entity.
+   * @throws {ValidationError} When `bookingId` is malformed (`VALIDATION_ERROR`).
+   * @throws {NotFoundError} When booking or event is missing (`BOOKING_NOT_FOUND` / `EVENT_NOT_FOUND`).
+   * @throws {ForbiddenError} When caller does not own the booking (`NOT_BOOKING_OWNER`).
+   * @throws {ConflictError} When already cancelled (`BOOKING_ALREADY_CANCELLED`) or event already started (`EVENT_ALREADY_STARTED`).
+   */
+  public async cancelBooking(userId: string, bookingId: string): Promise<BookingEntity> {
+    assertValidObjectId(bookingId, 'booking');
+
+    const existing = await this.bookingRepository.findById(bookingId);
+    if (!existing) {
+      throw new NotFoundError('Booking not found', ERROR_CODES.BOOKING_NOT_FOUND);
+    }
+    if (existing.userId !== userId) {
+      throw new ForbiddenError(
+        'You are not authorized to cancel this booking',
+        ERROR_CODES.NOT_BOOKING_OWNER,
+      );
+    }
+    if (existing.status === 'cancelled') {
+      throw new ConflictError('Booking is already cancelled', ERROR_CODES.BOOKING_ALREADY_CANCELLED);
+    }
+
+    const event = await this.eventRepository.findById(existing.eventId);
+    if (!event) {
+      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+    }
+
+    const now = this.clock.now();
+    if (event.dateTime.getTime() <= now.getTime()) {
+      throw new ConflictError(
+        'Cannot cancel booking after the event has started',
+        ERROR_CODES.EVENT_ALREADY_STARTED,
+      );
+    }
+
+    const claimed = await this.bookingRepository.claimCancellation(bookingId, userId, now);
+    if (!claimed) {
+      throw new ConflictError('Booking is already cancelled', ERROR_CODES.BOOKING_ALREADY_CANCELLED);
+    }
+
+    try {
+      const released = await this.eventRepository.releaseSeats(
+        claimed.eventId,
+        claimed.tickets,
+        now,
+      );
+      if (!released) {
+        throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+      }
+    } catch (error) {
+      await this.bookingRepository.revertCancellation(bookingId, userId);
+      throw error;
+    }
+
+    return claimed;
   }
 }

@@ -30,13 +30,23 @@ export interface CreateBookingRecord {
 }
 
 /**
- * Persistence contract for creating and querying bookings independent of Mongoose.
+ * Persistence contract for creating, querying, and cancelling bookings independent of Mongoose.
  */
 export interface BookingRepository {
   /** Persists a new booking record. */
   create(data: CreateBookingRecord): Promise<BookingEntity>;
   /** Finds a booking by string ObjectId, or returns null when absent. */
   findById(id: string): Promise<BookingEntity | null>;
+  /** Returns all bookings made by `userId`, ordered newest-first (`bookedAt` descending). */
+  findByUserId(userId: string): Promise<BookingEntity[]>;
+  /** Atomically transitions a confirmed booking owned by `userId` to cancelled. */
+  claimCancellation(
+    bookingId: string,
+    userId: string,
+    cancelledAt: Date,
+  ): Promise<BookingEntity | null>;
+  /** Compensating action reverting a claimed cancellation back to confirmed when seat release fails. */
+  revertCancellation(bookingId: string, userId: string): Promise<void>;
   /** Returns true if at least one booking (any status) references the given eventId. */
   existsForEvent(eventId: string): Promise<boolean>;
 }
@@ -69,6 +79,36 @@ export class MongoBookingRepository implements BookingRepository {
   public async findById(id: string): Promise<BookingEntity | null> {
     const doc = await BookingModel.findById(id).exec();
     return doc ? toBookingEntity(doc) : null;
+  }
+
+  /** @inheritdoc */
+  public async findByUserId(userId: string): Promise<BookingEntity[]> {
+    const docs = await BookingModel.find({ userId })
+      .sort({ bookedAt: -1, _id: -1 })
+      .exec();
+    return docs.map(toBookingEntity);
+  }
+
+  /** @inheritdoc */
+  public async claimCancellation(
+    bookingId: string,
+    userId: string,
+    cancelledAt: Date,
+  ): Promise<BookingEntity | null> {
+    const doc = await BookingModel.findOneAndUpdate(
+      { _id: bookingId, userId, status: 'confirmed' },
+      { $set: { status: 'cancelled', cancelledAt } },
+      { new: true },
+    ).exec();
+    return doc ? toBookingEntity(doc) : null;
+  }
+
+  /** @inheritdoc */
+  public async revertCancellation(bookingId: string, userId: string): Promise<void> {
+    await BookingModel.findOneAndUpdate(
+      { _id: bookingId, userId, status: 'cancelled' },
+      { $set: { status: 'confirmed' }, $unset: { cancelledAt: 1 } },
+    ).exec();
   }
 
   /** @inheritdoc */
