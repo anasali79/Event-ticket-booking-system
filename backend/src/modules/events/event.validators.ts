@@ -71,17 +71,25 @@ export const ticketPriceSchema = z
     'Ticket price must have at most 2 decimal places',
   );
 
+function seatCountSchema(fieldLabel: string, min: number, minMessage: string): z.ZodNumber {
+  return z
+    .number({
+      required_error: `${fieldLabel} is required`,
+      invalid_type_error: `${fieldLabel} must be a number`,
+    })
+    .int(`${fieldLabel} must be an integer`)
+    .min(min, minMessage)
+    .max(DOMAIN_LIMITS.MAX_SEATS, `${fieldLabel} cannot exceed ${DOMAIN_LIMITS.MAX_SEATS}`);
+}
+
 /**
  * Strict integer seat count validator for event creation (0..100,000).
  */
-export const seatsAvailableSchema = z
-  .number({
-    required_error: 'Seats available is required',
-    invalid_type_error: 'Seats available must be a number',
-  })
-  .int('Seats available must be an integer')
-  .min(0, 'Seats available cannot be negative')
-  .max(DOMAIN_LIMITS.MAX_SEATS, `Seats available cannot exceed ${DOMAIN_LIMITS.MAX_SEATS}`);
+export const seatsAvailableSchema = seatCountSchema(
+  'Seats available',
+  0,
+  'Seats available cannot be negative',
+);
 
 /**
  * Zod schema for `POST /api/events` request body validation.
@@ -132,17 +140,10 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
 /**
- * Zod schema for `POST /api/events/:id/add-seats` request body validation.
+ * Zod schema for `POST /api/events/:id/add-seats` request body validation (1..100,000).
  */
 export const addSeatsSchema = z.object({
-  seats: z
-    .number({
-      required_error: 'Seats is required',
-      invalid_type_error: 'Seats must be a number',
-    })
-    .int('Seats must be an integer')
-    .min(1, 'Seats must be at least 1')
-    .max(DOMAIN_LIMITS.MAX_SEATS, `Seats cannot exceed ${DOMAIN_LIMITS.MAX_SEATS}`),
+  seats: seatCountSchema('Seats', 1, 'Seats must be at least 1'),
 });
 
 /**

@@ -1,6 +1,7 @@
 import { DOMAIN_LIMITS, ERROR_CODES } from '../../src/common/constants';
 import { ConflictError } from '../../src/common/errors';
 import type {
+  AddSeatsResult,
   CreateEventRecord,
   EventEntity,
   EventRepository,
@@ -163,15 +164,7 @@ export class FakeEventRepository implements EventRepository {
     return true;
   }
 
-  public async addSeats(
-    id: string,
-    seats: number,
-    updatedAt: Date,
-  ): Promise<
-    | { status: 'updated'; event: EventEntity }
-    | { status: 'not_found' }
-    | { status: 'max_seats_exceeded' }
-  > {
+  public async addSeats(id: string, seats: number, updatedAt: Date): Promise<AddSeatsResult> {
     const index = this.events.findIndex((event) => event.id === id);
     if (index === -1) {
       return { status: 'not_found' };

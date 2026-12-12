@@ -6,11 +6,7 @@ import { JwtTokenService } from '../../src/modules/auth/tokenService';
 import { EventModel } from '../../src/modules/events/event.model';
 import { MongoEventRepository } from '../../src/modules/events/event.repository';
 import { EventService } from '../../src/modules/events/event.service';
-import {
-  clearTestDatabase,
-  setupTestDatabase,
-  teardownTestDatabase,
-} from '../helpers/db';
+import { clearTestDatabase, setupTestDatabase, teardownTestDatabase } from '../helpers/db';
 
 describe('POST /api/events/:id/add-seats integration (real MongoDB)', () => {
   const fixedNow = new Date('2026-12-20T12:00:00.000Z');
@@ -80,9 +76,7 @@ describe('POST /api/events/:id/add-seats integration (real MongoDB)', () => {
     const { app } = buildAddSeatsTestApp();
     const { id } = await seedEvent(20);
 
-    const missingRes = await request(app)
-      .post(`/api/events/${id}/add-seats`)
-      .send({ seats: 10 });
+    const missingRes = await request(app).post(`/api/events/${id}/add-seats`).send({ seats: 10 });
     const invalidRes = await request(app)
       .post(`/api/events/${id}/add-seats`)
       .set('Authorization', 'Bearer malformed.jwt.token')

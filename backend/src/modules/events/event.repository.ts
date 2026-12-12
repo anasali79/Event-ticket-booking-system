@@ -59,7 +59,7 @@ export type AddSeatsResult =
   | { status: 'max_seats_exceeded' };
 
 /**
- * Persistence contract for reading, creating, updating, and deleting events.
+ * Persistence contract for reading, creating, updating, deleting events, and updating seat inventory.
  */
 export interface EventRepository {
   /** Persists a new event and maps unique `eventCode` violations to ConflictError. */

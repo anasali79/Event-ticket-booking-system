@@ -49,8 +49,17 @@ function assertValidSearchCriteria(criteria: EventSearchCriteria): void {
   }
 }
 
+function assertValidSeatsCount(seats: number): void {
+  if (!Number.isInteger(seats) || seats < 1 || seats > DOMAIN_LIMITS.MAX_SEATS) {
+    throw new ValidationError(
+      `Seats must be an integer between 1 and ${DOMAIN_LIMITS.MAX_SEATS}`,
+      ERROR_CODES.VALIDATION_ERROR,
+    );
+  }
+}
+
 /**
- * Application service encapsulating event creation, listing, update, and deletion rules.
+ * Application service encapsulating event creation, listing, search, update, seat addition, and deletion rules.
  */
 export class EventService {
   constructor(
@@ -199,13 +208,7 @@ export class EventService {
    */
   public async addSeats(id: string, seats: number): Promise<EventEntity> {
     assertValidObjectId(id, 'event');
-
-    if (!Number.isInteger(seats) || seats < 1 || seats > DOMAIN_LIMITS.MAX_SEATS) {
-      throw new ValidationError(
-        `Seats must be an integer between 1 and ${DOMAIN_LIMITS.MAX_SEATS}`,
-        ERROR_CODES.VALIDATION_ERROR,
-      );
-    }
+    assertValidSeatsCount(seats);
 
     const result = await this.eventRepository.addSeats(id, seats, this.clock.now());
     if (result.status === 'not_found') {
