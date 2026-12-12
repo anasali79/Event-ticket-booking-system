@@ -1,0 +1,241 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: custom
+ * paper: oklch(96.8% 0.004 196) · accent: oklch(45.2% 0.074 196) · display: Antonio · body: IBM Plex Sans
+ * nav: single-row top bar · signature: perforated two-part box-office ticket and stub · states: loading, empty, error, full
+ * axes: light/display-condensed/chromatic-teal · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, checked ticket stub density to keep only category text, venue, time, price, and seats left without extra badges */
+@import '@fontsource/antonio/700.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+
+  --color-paper: #f4f6f6;
+  --color-stock: #fcfefe;
+  --color-stub: #e8eeee;
+  --color-ink: #162223;
+  --color-muted: #4b5b5d;
+  --color-rule: #c3cecf;
+  --color-field-edge: #738486;
+
+  --color-accent: #0b5e62;
+  --color-accent-hover: #08474a;
+  --color-accent-ink: #fcfefe;
+  --color-focus: #0b5e62;
+
+  --color-confirmed: #146c43;
+  --color-confirmed-bg: #e6f4ec;
+  --color-confirmed-border: #9acfb4;
+
+  --color-cancelled: #b0232c;
+  --color-cancelled-bg: #fcebed;
+  --color-cancelled-border: #e6b0b5;
+
+  --color-low-stock: #8a4700;
+  --color-low-stock-bg: #fdf1e1;
+  --color-low-stock-border: #e5c392;
+
+  --font-display: 'Antonio', ui-sans-serif, sans-serif;
+  --font-body: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  --radius-control: 6px;
+  --radius-ticket: 8px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --dur-long: 280ms;
+
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  html {
+    scrollbar-color: var(--color-muted) var(--color-paper);
+    scroll-padding-top: var(--space-3xl);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--color-accent);
+  }
+
+  ::selection {
+    background-color: var(--color-stub);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    transition: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-synthesis: none;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+    max-width: 65ch;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button:not(:disabled):active {
+    transform: translateY(1px);
+  }
+}
+
+@layer components {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .animate-dialog-enter {
+    animation: dialog-enter var(--dur-short) var(--ease-out) both;
+  }
+
+  .animate-toast-enter {
+    animation: toast-enter var(--dur-short) var(--ease-out) both;
+  }
+
+  .animate-stub-confirm {
+    animation: stub-confirm var(--dur-long) var(--ease-out) both;
+  }
+
+  .animate-stepper-tick {
+    animation: stepper-tick var(--dur-micro) var(--ease-out) both;
+  }
+
+  .animate-skeleton-pulse {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-xs)) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-xs));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stub-confirm {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2xs));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stepper-tick {
+  from {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
