@@ -1,0 +1,184 @@
+import express from 'express';
+import request from 'supertest';
+import { DOMAIN_LIMITS, ERROR_CODES, EVENT_CATEGORIES } from '../../../src/common/constants';
+import { createErrorHandler } from '../../../src/middleware/errorHandler';
+import { validateBody } from '../../../src/middleware/validate';
+import { createEventSchema, updateEventSchema } from '../../../src/modules/events/event.validators';
+
+describe('Event Zod validators', () => {
+  const validCreatePayload = {
+    eventCode: '  evt-2026-01  ',
+    name: '  Winter Tech Summit  ',
+    venue: '  Grand Auditorium  ',
+    category: 'conference' as const,
+    dateTime: '2026-12-25T18:00:00.000Z',
+    ticketPrice: 499.95,
+    seatsAvailable: 250,
+  };
+
+  describe('createEventSchema', () => {
+    it('should accept valid event payload, trim fields, uppercase eventCode, parse ISO dateTime to UTC Date, and strip extra fields', () => {
+      // Arrange
+      const payload = {
+        ...validCreatePayload,
+        extraIgnored: 'should-be-stripped',
+      };
+
+      // Act
+      const parsed = createEventSchema.parse(payload);
+
+      // Assert
+      expect(parsed).toEqual({
+        eventCode: 'EVT-2026-01',
+        name: 'Winter Tech Summit',
+        venue: 'Grand Auditorium',
+        category: 'conference',
+        dateTime: new Date('2026-12-25T18:00:00.000Z'),
+        ticketPrice: 499.95,
+        seatsAvailable: 250,
+      });
+      expect(parsed.dateTime).toBeInstanceOf(Date);
+      expect((parsed as Record<string, unknown>).extraIgnored).toBeUndefined();
+    });
+
+    it('should accept boundary values including 0 price, max price, 0 seats, max seats, and offset ISO strings converted to UTC Date', () => {
+      const minBoundary = createEventSchema.parse({
+        eventCode: 'ABC',
+        name: 'AB',
+        venue: 'CD',
+        category: EVENT_CATEGORIES[0],
+        dateTime: '2026-12-25T23:30:00+05:30',
+        ticketPrice: 0,
+        seatsAvailable: 0,
+      });
+
+      const maxBoundary = createEventSchema.parse({
+        eventCode: 'A'.repeat(DOMAIN_LIMITS.EVENT_CODE_MAX),
+        name: 'N'.repeat(DOMAIN_LIMITS.EVENT_NAME_MAX),
+        venue: 'V'.repeat(DOMAIN_LIMITS.EVENT_NAME_MAX),
+        category: EVENT_CATEGORIES[EVENT_CATEGORIES.length - 1],
+        dateTime: '2026-12-25T18:00:00Z',
+        ticketPrice: DOMAIN_LIMITS.MAX_TICKET_PRICE,
+        seatsAvailable: DOMAIN_LIMITS.MAX_SEATS,
+      });
+
+      expect(minBoundary.dateTime.toISOString()).toBe('2026-12-25T18:00:00.000Z');
+      expect(minBoundary.ticketPrice).toBe(0);
+      expect(minBoundary.seatsAvailable).toBe(0);
+      expect(maxBoundary.ticketPrice).toBe(1_000_000);
+      expect(maxBoundary.seatsAvailable).toBe(100_000);
+    });
+
+    it('should reject invalid eventCode values and NoSQL operator objects', () => {
+      const badCodes: unknown[] = ['AB', 'A'.repeat(21), 'evt_01', 'evt 01', 123, { $gt: '' }];
+      for (const eventCode of badCodes) {
+        expect(() => createEventSchema.parse({ ...validCreatePayload, eventCode })).toThrow();
+      }
+    });
+
+    it('should reject invalid name and venue lengths or non-strings', () => {
+      const badTexts: unknown[] = [' ', 'A', 'X'.repeat(121), 42, { $ne: null }];
+      for (const bad of badTexts) {
+        expect(() => createEventSchema.parse({ ...validCreatePayload, name: bad })).toThrow();
+        expect(() => createEventSchema.parse({ ...validCreatePayload, venue: bad })).toThrow();
+      }
+    });
+
+    it('should reject invalid categories', () => {
+      for (const category of ['CONCERT', 'festival', '', 123, { $in: ['concert'] }]) {
+        expect(() => createEventSchema.parse({ ...validCreatePayload, category })).toThrow();
+      }
+    });
+
+    it('should reject invalid dateTime strings and non-strings', () => {
+      const badDates: unknown[] = [
+        'not-a-date',
+        '2026-12-25',
+        '2026-12-25T18:00:00',
+        '2026-02-30T10:00:00Z',
+        Date.now(),
+        new Date('2026-12-25T18:00:00Z'),
+        { $gt: '2026-01-01' },
+      ];
+
+      for (const dateTime of badDates) {
+        expect(() => createEventSchema.parse({ ...validCreatePayload, dateTime })).toThrow();
+      }
+    });
+
+    it('should reject non-number, out-of-range, non-finite, or >2-decimal ticketPrice values', () => {
+      const badPrices: unknown[] = [
+        '10',
+        '499.95',
+        -0.01,
+        1_000_000.01,
+        19.999,
+        1.005,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        null,
+        { $gt: 0 },
+      ];
+
+      for (const ticketPrice of badPrices) {
+        expect(() => createEventSchema.parse({ ...validCreatePayload, ticketPrice })).toThrow();
+      }
+    });
+
+    it('should reject non-integer, negative, over-max, string, or missing seatsAvailable values', () => {
+      const badSeats: unknown[] = ['10', 10.5, -1, 100_001, Number.NaN, null, undefined, { $gt: 0 }];
+
+      for (const seatsAvailable of badSeats) {
+        expect(() =>
+          createEventSchema.parse({ ...validCreatePayload, seatsAvailable }),
+        ).toThrow();
+      }
+    });
+  });
+
+  describe('updateEventSchema', () => {
+    it('should accept partial valid updates, normalize values, and strip unknown keys', () => {
+      const parsed = updateEventSchema.parse({
+        eventCode: '  upd-100 ',
+        ticketPrice: 120.5,
+        unknownField: 'ignored',
+      });
+
+      expect(parsed).toEqual({
+        eventCode: 'UPD-100',
+        ticketPrice: 120.5,
+      });
+      expect((parsed as Record<string, unknown>).unknownField).toBeUndefined();
+      expect((parsed as Record<string, unknown>).seatsAvailable).toBeUndefined();
+    });
+
+    it('should reject seatsAvailable in update body with 400 and explicit add-seats message', async () => {
+      const app = express();
+      app.use(express.json());
+      app.put('/probe/:id', validateBody(updateEventSchema), (req, res) => {
+        res.status(200).json({ data: req.body });
+      });
+      app.use(createErrorHandler({ isProduction: true }));
+
+      for (const seatsValue of [10, 0, null, 'invalid']) {
+        const res = await request(app)
+          .put('/probe/507f1f77bcf86cd799439011')
+          .send({ name: 'Valid Name', seatsAvailable: seatsValue });
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+        expect(JSON.stringify(res.body.error.details)).toContain(
+          'Cannot update seatsAvailable directly; use the add-seats endpoint',
+        );
+      }
+    });
+
+    it('should reject invalid partial fields on update', () => {
+      expect(() => updateEventSchema.parse({ ticketPrice: '50' })).toThrow();
+      expect(() => updateEventSchema.parse({ ticketPrice: 12.345 })).toThrow();
+      expect(() => updateEventSchema.parse({ dateTime: '2026-12-25' })).toThrow();
+      expect(() => updateEventSchema.parse({ eventCode: 'a' })).toThrow();
+      expect(() => updateEventSchema.parse({ name: 'A' })).toThrow();
+    });
+  });
+});

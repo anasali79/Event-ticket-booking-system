@@ -1,0 +1,118 @@
+import { ERROR_CODES } from '../../src/common/constants';
+import { ConflictError } from '../../src/common/errors';
+import type {
+  CreateEventRecord,
+  EventEntity,
+  EventRepository,
+  UpdateEventRecord,
+} from '../../src/modules/events/event.repository';
+
+function cloneEvent(event: EventEntity): EventEntity {
+  return {
+    ...event,
+    dateTime: new Date(event.dateTime.getTime()),
+    createdAt: new Date(event.createdAt.getTime()),
+    updatedAt: new Date(event.updatedAt.getTime()),
+  };
+}
+
+/**
+ * Deterministic in-memory EventRepository fake for unit tests (never used as production/integration DB).
+ */
+export class FakeEventRepository implements EventRepository {
+  private readonly events: EventEntity[] = [];
+  private sequence = 0;
+
+  /**
+   * Generates a valid 24-character hex ObjectId string deterministically from the internal sequence.
+   */
+  private nextObjectId(): string {
+    this.sequence += 1;
+    return this.sequence.toString(16).padStart(24, '0');
+  }
+
+  /**
+   * Seeds an event directly into the fake store (for past events, duplicates, or pre-existing records).
+   */
+  public seed(record: CreateEventRecord, customId?: string): EventEntity {
+    const entity: EventEntity = {
+      id: customId ?? this.nextObjectId(),
+      ...record,
+      eventCode: record.eventCode.trim().toUpperCase(),
+      dateTime: new Date(record.dateTime.getTime()),
+      createdAt: new Date(record.createdAt.getTime()),
+      updatedAt: new Date(record.updatedAt.getTime()),
+    };
+    this.events.push(entity);
+    return cloneEvent(entity);
+  }
+
+  public async create(data: CreateEventRecord): Promise<EventEntity> {
+    const normalizedCode = data.eventCode.trim().toUpperCase();
+    const duplicate = this.events.some((event) => event.eventCode === normalizedCode);
+    if (duplicate) {
+      throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
+    }
+    return this.seed({ ...data, eventCode: normalizedCode });
+  }
+
+  public async findById(id: string): Promise<EventEntity | null> {
+    const found = this.events.find((event) => event.id === id);
+    return found ? cloneEvent(found) : null;
+  }
+
+  public async findByEventCode(eventCode: string): Promise<EventEntity | null> {
+    const normalizedCode = eventCode.trim().toUpperCase();
+    const found = this.events.find((event) => event.eventCode === normalizedCode);
+    return found ? cloneEvent(found) : null;
+  }
+
+  public async findUpcoming(now: Date): Promise<EventEntity[]> {
+    const nowMs = now.getTime();
+    return this.events
+      .filter((event) => event.dateTime.getTime() > nowMs)
+      .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime())
+      .map(cloneEvent);
+  }
+
+  public async updateById(id: string, data: UpdateEventRecord): Promise<EventEntity | null> {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      return null;
+    }
+
+    const current = this.events[index];
+    const nextCode =
+      data.eventCode !== undefined ? data.eventCode.trim().toUpperCase() : current.eventCode;
+
+    if (
+      data.eventCode !== undefined &&
+      this.events.some((event) => event.id !== id && event.eventCode === nextCode)
+    ) {
+      throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
+    }
+
+    const updated: EventEntity = {
+      ...current,
+      ...(data.eventCode !== undefined ? { eventCode: nextCode } : {}),
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.venue !== undefined ? { venue: data.venue } : {}),
+      ...(data.category !== undefined ? { category: data.category } : {}),
+      ...(data.dateTime !== undefined ? { dateTime: new Date(data.dateTime.getTime()) } : {}),
+      ...(data.ticketPrice !== undefined ? { ticketPrice: data.ticketPrice } : {}),
+      updatedAt: new Date(data.updatedAt.getTime()),
+    };
+
+    this.events[index] = updated;
+    return cloneEvent(updated);
+  }
+
+  public async deleteById(id: string): Promise<boolean> {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      return false;
+    }
+    this.events.splice(index, 1);
+    return true;
+  }
+}
