@@ -4,8 +4,10 @@ import type {
   CreateEventRecord,
   EventEntity,
   EventRepository,
+  EventSearchCriteria,
   UpdateEventRecord,
 } from '../../src/modules/events/event.repository';
+import { escapeRegExp } from '../../src/modules/events/eventSearchFilter';
 
 function cloneEvent(event: EventEntity): EventEntity {
   return {
@@ -71,6 +73,51 @@ export class FakeEventRepository implements EventRepository {
     const nowMs = now.getTime();
     return this.events
       .filter((event) => event.dateTime.getTime() > nowMs)
+      .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime())
+      .map(cloneEvent);
+  }
+
+  public async search(criteria: EventSearchCriteria, now: Date): Promise<EventEntity[]> {
+    const trimmedName = criteria.name?.trim();
+    const trimmedVenue = criteria.venue?.trim();
+    const nameRegex = trimmedName ? new RegExp(escapeRegExp(trimmedName), 'i') : null;
+    const venueRegex = trimmedVenue ? new RegExp(escapeRegExp(trimmedVenue), 'i') : null;
+    const nowMs = now.getTime();
+
+    return this.events
+      .filter((event) => {
+        if (nameRegex && !nameRegex.test(event.name)) {
+          return false;
+        }
+        if (venueRegex && !venueRegex.test(event.venue)) {
+          return false;
+        }
+        if (criteria.category !== undefined && event.category !== criteria.category) {
+          return false;
+        }
+
+        const eventMs = event.dateTime.getTime();
+        if (criteria.startDate === undefined && criteria.endDate === undefined) {
+          if (eventMs <= nowMs) {
+            return false;
+          }
+        } else {
+          if (criteria.startDate !== undefined && eventMs < criteria.startDate.getTime()) {
+            return false;
+          }
+          if (criteria.endDate !== undefined && eventMs > criteria.endDate.getTime()) {
+            return false;
+          }
+        }
+
+        if (criteria.minPrice !== undefined && event.ticketPrice < criteria.minPrice) {
+          return false;
+        }
+        if (criteria.maxPrice !== undefined && event.ticketPrice > criteria.maxPrice) {
+          return false;
+        }
+        return true;
+      })
       .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime())
       .map(cloneEvent);
   }

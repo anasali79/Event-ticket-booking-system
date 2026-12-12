@@ -130,3 +130,132 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
  * Parsed request input shape for updating an event.
  */
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const NUMERIC_PRICE_PATTERN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+const ISO_DATETIME_WITH_OFFSET_SCHEMA = z.string().datetime({ offset: true });
+
+function optionalTrimmedQueryString(
+  fieldLabel: string,
+): z.ZodType<string | undefined, z.ZodTypeDef, unknown> {
+  return z
+    .string({
+      invalid_type_error: `${fieldLabel} must be a string`,
+    })
+    .transform((value) => {
+      const trimmed = value.trim();
+      return trimmed === '' ? undefined : trimmed;
+    })
+    .optional();
+}
+
+function parseSearchDate(value: string, boundary: 'start' | 'end'): Date | null {
+  if (DATE_ONLY_PATTERN.test(value)) {
+    const [yearStr, monthStr, dayStr] = value.split('-');
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const day = Number(dayStr);
+
+    const utcMidnight = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+    const isRealCalendarDate =
+      utcMidnight.getUTCFullYear() === year &&
+      utcMidnight.getUTCMonth() === month - 1 &&
+      utcMidnight.getUTCDate() === day;
+
+    if (!isRealCalendarDate) {
+      return null;
+    }
+
+    return boundary === 'start'
+      ? utcMidnight
+      : new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
+  }
+
+  const isoResult = ISO_DATETIME_WITH_OFFSET_SCHEMA.safeParse(value);
+  return isoResult.success ? new Date(isoResult.data) : null;
+}
+
+function optionalSearchDateSchema(
+  fieldLabel: string,
+  boundary: 'start' | 'end',
+): z.ZodType<Date | undefined, z.ZodTypeDef, unknown> {
+  return optionalTrimmedQueryString(fieldLabel).transform((value, ctx) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    const parsed = parseSearchDate(value, boundary);
+    if (parsed === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${fieldLabel} must be a valid YYYY-MM-DD date or ISO-8601 datetime with timezone offset`,
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+}
+
+function optionalNonNegativePriceSchema(
+  fieldLabel: string,
+): z.ZodType<number | undefined, z.ZodTypeDef, unknown> {
+  return optionalTrimmedQueryString(fieldLabel).transform((value, ctx) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    const parsed = Number(value);
+    if (!NUMERIC_PRICE_PATTERN.test(value) || !Number.isFinite(parsed) || parsed < 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${fieldLabel} must be a finite non-negative number`,
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+}
+
+/**
+ * Zod schema for `GET /api/events/search` query string validation.
+ * Rejects object/array query injection, treats empty strings as omitted,
+ * normalizes `YYYY-MM-DD` bounds inclusively, and validates date and price ordering.
+ */
+export const eventSearchQuerySchema = z
+  .object({
+    name: optionalTrimmedQueryString('name'),
+    venue: optionalTrimmedQueryString('venue'),
+    category: optionalTrimmedQueryString('category').pipe(z.enum(EVENT_CATEGORIES).optional()),
+    startDate: optionalSearchDateSchema('startDate', 'start'),
+    endDate: optionalSearchDateSchema('endDate', 'end'),
+    minPrice: optionalNonNegativePriceSchema('minPrice'),
+    maxPrice: optionalNonNegativePriceSchema('maxPrice'),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.startDate !== undefined &&
+      data.endDate !== undefined &&
+      data.startDate.getTime() > data.endDate.getTime()
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['startDate'],
+        message: 'startDate must not be after endDate',
+      });
+    }
+
+    if (
+      data.minPrice !== undefined &&
+      data.maxPrice !== undefined &&
+      data.minPrice > data.maxPrice
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['minPrice'],
+        message: 'minPrice must not exceed maxPrice',
+      });
+    }
+  });
+
+/**
+ * Parsed query criteria shape produced by `eventSearchQuerySchema`.
+ */
+export type EventSearchQueryInput = z.infer<typeof eventSearchQuerySchema>;

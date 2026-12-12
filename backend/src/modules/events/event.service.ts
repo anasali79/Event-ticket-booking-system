@@ -6,6 +6,7 @@ import {
   normalizeEventCode,
   type EventEntity,
   type EventRepository,
+  type EventSearchCriteria,
   type UpdateEventRecord,
 } from './event.repository';
 import type { CreateEventInput, UpdateEventInput } from './event.validators';
@@ -69,6 +70,52 @@ export class EventService {
    */
   public async listUpcomingEvents(): Promise<EventEntity[]> {
     return this.eventRepository.findUpcoming(this.clock.now());
+  }
+
+  /**
+   * Searches events using optional text, category, date range, and price filters.
+   * Defaults to upcoming events only when neither `startDate` nor `endDate` is provided.
+   *
+   * @param criteria - Normalized search criteria.
+   * @returns Matching events ordered ascending by `dateTime`.
+   * @throws {ValidationError} When date or price range bounds are invalid or inverted.
+   */
+  public async searchEvents(criteria: EventSearchCriteria): Promise<EventEntity[]> {
+    if (
+      criteria.startDate !== undefined &&
+      criteria.endDate !== undefined &&
+      criteria.startDate.getTime() > criteria.endDate.getTime()
+    ) {
+      throw new ValidationError(
+        'startDate must not be after endDate',
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+
+    if (
+      (criteria.minPrice !== undefined &&
+        (!Number.isFinite(criteria.minPrice) || criteria.minPrice < 0)) ||
+      (criteria.maxPrice !== undefined &&
+        (!Number.isFinite(criteria.maxPrice) || criteria.maxPrice < 0))
+    ) {
+      throw new ValidationError(
+        'Price filters must be finite non-negative numbers',
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+
+    if (
+      criteria.minPrice !== undefined &&
+      criteria.maxPrice !== undefined &&
+      criteria.minPrice > criteria.maxPrice
+    ) {
+      throw new ValidationError(
+        'minPrice must not exceed maxPrice',
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+
+    return this.eventRepository.search(criteria, this.clock.now());
   }
 
   /**

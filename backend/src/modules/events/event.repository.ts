@@ -1,6 +1,9 @@
 import { ERROR_CODES, type EventCategory } from '../../common/constants';
 import { rethrowDuplicateKeyConflict } from '../../common/mongoErrors';
 import { EventModel, type EventDocument } from './event.model';
+import { buildEventSearchFilter, type EventSearchCriteria } from './eventSearchFilter';
+
+export type { EventSearchCriteria };
 
 /**
  * Domain entity representing a persisted event.
@@ -59,6 +62,8 @@ export interface EventRepository {
   findByEventCode(eventCode: string): Promise<EventEntity | null>;
   /** Returns events with `dateTime > now`, sorted ascending by `dateTime`. */
   findUpcoming(now: Date): Promise<EventEntity[]>;
+  /** Searches events matching the provided criteria, sorted ascending by `dateTime`. */
+  search(criteria: EventSearchCriteria, now: Date): Promise<EventEntity[]>;
   /** Updates an event by id, returning the updated entity or null if not found. */
   updateById(id: string, data: UpdateEventRecord): Promise<EventEntity | null>;
   /** Deletes an event by id, returning true when a document was deleted. */
@@ -141,6 +146,13 @@ export class MongoEventRepository implements EventRepository {
     const docs = await EventModel.find({ dateTime: { $gt: now } })
       .sort({ dateTime: 1 })
       .exec();
+    return docs.map(toEventEntity);
+  }
+
+  /** @inheritdoc */
+  public async search(criteria: EventSearchCriteria, now: Date): Promise<EventEntity[]> {
+    const filter = buildEventSearchFilter(criteria, now);
+    const docs = await EventModel.find(filter).sort({ dateTime: 1 }).exec();
     return docs.map(toEventEntity);
   }
 
