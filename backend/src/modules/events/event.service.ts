@@ -59,12 +59,21 @@ function assertValidSeatsCount(seats: number): void {
 }
 
 /**
+ * Minimal booking existence lookup contract required by EventService (DIP).
+ */
+export interface EventBookingLookup {
+  /** Returns true when at least one booking references the given event id. */
+  existsForEvent(eventId: string): Promise<boolean>;
+}
+
+/**
  * Application service encapsulating event creation, listing, search, update, seat addition, and deletion rules.
  */
 export class EventService {
   constructor(
     private readonly eventRepository: EventRepository,
     private readonly clock: Clock,
+    private readonly bookingLookup: EventBookingLookup,
   ) {}
 
   private async assertUniqueEventCode(rawCode: string, excludeEventId?: string): Promise<string> {
@@ -181,14 +190,23 @@ export class EventService {
   }
 
   /**
-   * Deletes an event by its ObjectId.
+   * Deletes an event by its ObjectId when no bookings exist for it.
    *
    * @param id - Target event ObjectId string.
    * @throws {ValidationError} When `id` is malformed.
+   * @throws {ConflictError} When one or more bookings reference the event (`EVENT_HAS_BOOKINGS`).
    * @throws {NotFoundError} When no event matches `id`.
    */
   public async deleteEvent(id: string): Promise<void> {
     assertValidObjectId(id, 'event');
+
+    const hasBookings = await this.bookingLookup.existsForEvent(id);
+    if (hasBookings) {
+      throw new ConflictError(
+        'Cannot delete event with existing bookings',
+        ERROR_CODES.EVENT_HAS_BOOKINGS,
+      );
+    }
 
     const deleted = await this.eventRepository.deleteById(id);
     if (!deleted) {

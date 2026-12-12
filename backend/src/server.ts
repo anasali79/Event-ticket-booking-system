@@ -29,7 +29,7 @@ async function bootstrap(): Promise<void> {
   const authService = new AuthService(userRepository, passwordHasher, tokenService, clock);
   const eventRepository = new MongoEventRepository();
   const bookingRepository = new MongoBookingRepository();
-  const eventService = new EventService(eventRepository, clock);
+  const eventService = new EventService(eventRepository, clock, bookingRepository);
   const bookingService = new BookingService(bookingRepository, eventRepository, clock);
 
   const app = createApp({
