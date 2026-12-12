@@ -24,6 +24,13 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
   );
 }
 
+function isPayloadTooLargeError(err: unknown): err is Error {
+  return (
+    err instanceof Error &&
+    (err as Error & { type?: unknown }).type === 'entity.too.large'
+  );
+}
+
 /**
  * Creates the central Express error-handling middleware that formats all errors consistently.
  *
@@ -55,6 +62,16 @@ export function createErrorHandler(
           code: ERROR_CODES.VALIDATION_ERROR,
           message: 'Validation failed',
           details,
+        },
+      });
+      return;
+    }
+
+    if (isPayloadTooLargeError(err)) {
+      res.status(413).json({
+        error: {
+          code: ERROR_CODES.PAYLOAD_TOO_LARGE,
+          message: err.message,
         },
       });
       return;

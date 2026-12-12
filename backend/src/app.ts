@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import morgan from 'morgan';
 import type { Clock } from './common/clock';
 import { DOMAIN_LIMITS } from './common/constants';
 import type { EnvConfig } from './config/env';
@@ -51,6 +52,9 @@ export function createApp(deps: AppDeps): Express {
       origin: [deps.env.CORS_ORIGIN],
     }),
   );
+  if (deps.env.NODE_ENV !== 'test') {
+    app.use(morgan(deps.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+  }
   app.use(express.json({ limit: DOMAIN_LIMITS.JSON_BODY_LIMIT }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
