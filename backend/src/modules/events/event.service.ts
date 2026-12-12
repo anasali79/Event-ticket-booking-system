@@ -1,0 +1,137 @@
+import type { Clock } from '../../common/clock';
+import { ERROR_CODES } from '../../common/constants';
+import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
+import { assertValidObjectId } from '../../common/validation';
+import type { EventEntity, EventRepository, UpdateEventRecord } from './event.repository';
+import type { CreateEventInput, UpdateEventInput } from './event.validators';
+
+/**
+ * Application service encapsulating event creation, listing, update, and deletion rules.
+ */
+export class EventService {
+  constructor(
+    private readonly eventRepository: EventRepository,
+    private readonly clock: Clock,
+  ) {}
+
+  /**
+   * Creates a new event after verifying future start time and unique normalized `eventCode`.
+   *
+   * @param input - Validated event creation payload.
+   * @returns Newly persisted event entity.
+   * @throws {ValidationError} When `dateTime` is not strictly in the future relative to `clock.now()`.
+   * @throws {ConflictError} When `eventCode` already exists (case-insensitive).
+   */
+  public async createEvent(input: CreateEventInput): Promise<EventEntity> {
+    const now = this.clock.now();
+    if (input.dateTime.getTime() <= now.getTime()) {
+      throw new ValidationError('Event dateTime must be in the future', ERROR_CODES.VALIDATION_ERROR);
+    }
+
+    const normalizedCode = input.eventCode.trim().toUpperCase();
+    const existing = await this.eventRepository.findByEventCode(normalizedCode);
+    if (existing) {
+      throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
+    }
+
+    return this.eventRepository.create({
+      eventCode: normalizedCode,
+      name: input.name.trim(),
+      venue: input.venue.trim(),
+      category: input.category,
+      dateTime: input.dateTime,
+      ticketPrice: input.ticketPrice,
+      seatsAvailable: input.seatsAvailable,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  /**
+   * Lists all upcoming events (`dateTime > clock.now()`), sorted ascending by `dateTime`,
+   * including sold-out events (`seatsAvailable === 0`).
+   *
+   * @returns Ordered array of upcoming events.
+   */
+  public async listUpcomingEvents(): Promise<EventEntity[]> {
+    return this.eventRepository.findUpcoming(this.clock.now());
+  }
+
+  /**
+   * Updates mutable fields of an existing event.
+   * Enforces ObjectId validity, existence, future-date checks only when `dateTime` actually changes,
+   * and `eventCode` uniqueness against other events.
+   *
+   * @param id - Target event ObjectId string.
+   * @param input - Partial update payload.
+   * @returns Updated event entity.
+   * @throws {ValidationError} When `id` is malformed, `seatsAvailable` is supplied, or changed `dateTime` is not in the future.
+   * @throws {NotFoundError} When no event matches `id`.
+   * @throws {ConflictError} When the updated `eventCode` belongs to another event.
+   */
+  public async updateEvent(id: string, input: UpdateEventInput): Promise<EventEntity> {
+    assertValidObjectId(id, 'event');
+
+    if ('seatsAvailable' in input) {
+      throw new ValidationError(
+        'Cannot update seatsAvailable directly; use the add-seats endpoint',
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+
+    const existing = await this.eventRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+    }
+
+    const now = this.clock.now();
+    if (
+      input.dateTime !== undefined &&
+      input.dateTime.getTime() !== existing.dateTime.getTime() &&
+      input.dateTime.getTime() <= now.getTime()
+    ) {
+      throw new ValidationError('Event dateTime must be in the future', ERROR_CODES.VALIDATION_ERROR);
+    }
+
+    let normalizedCode: string | undefined;
+    if (input.eventCode !== undefined) {
+      normalizedCode = input.eventCode.trim().toUpperCase();
+      const existingByCode = await this.eventRepository.findByEventCode(normalizedCode);
+      if (existingByCode && existingByCode.id !== id) {
+        throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
+      }
+    }
+
+    const updatePayload: UpdateEventRecord = {
+      ...(normalizedCode !== undefined ? { eventCode: normalizedCode } : {}),
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.venue !== undefined ? { venue: input.venue.trim() } : {}),
+      ...(input.category !== undefined ? { category: input.category } : {}),
+      ...(input.dateTime !== undefined ? { dateTime: input.dateTime } : {}),
+      ...(input.ticketPrice !== undefined ? { ticketPrice: input.ticketPrice } : {}),
+      updatedAt: now,
+    };
+
+    const updated = await this.eventRepository.updateById(id, updatePayload);
+    if (!updated) {
+      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+    }
+    return updated;
+  }
+
+  /**
+   * Deletes an event by its ObjectId.
+   *
+   * @param id - Target event ObjectId string.
+   * @throws {ValidationError} When `id` is malformed.
+   * @throws {NotFoundError} When no event matches `id`.
+   */
+  public async deleteEvent(id: string): Promise<void> {
+    assertValidObjectId(id, 'event');
+
+    const deleted = await this.eventRepository.deleteById(id);
+    if (!deleted) {
+      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+    }
+  }
+}
