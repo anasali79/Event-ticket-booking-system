@@ -1,5 +1,5 @@
 import { ERROR_CODES, type EventCategory } from '../../common/constants';
-import { ConflictError } from '../../common/errors';
+import { rethrowDuplicateKeyConflict } from '../../common/mongoErrors';
 import { EventModel, type EventDocument } from './event.model';
 
 /**
@@ -65,6 +65,16 @@ export interface EventRepository {
   deleteById(id: string): Promise<boolean>;
 }
 
+/**
+ * Normalizes an event code by trimming surrounding whitespace and uppercasing.
+ *
+ * @param eventCode - Raw event code string.
+ * @returns Normalized uppercase event code.
+ */
+export function normalizeEventCode(eventCode: string): string {
+  return eventCode.trim().toUpperCase();
+}
+
 function toEventEntity(doc: EventDocument): EventEntity {
   return {
     id: doc._id.toString(),
@@ -80,18 +90,16 @@ function toEventEntity(doc: EventDocument): EventEntity {
   };
 }
 
-function isDuplicateEventCodeError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null || !('code' in error)) {
-    return false;
-  }
-  const mongoErr = error as {
-    code?: number;
-    keyPattern?: Record<string, unknown>;
+function buildUpdateFields(data: UpdateEventRecord): Record<string, unknown> {
+  return {
+    updatedAt: data.updatedAt,
+    ...(data.eventCode !== undefined ? { eventCode: normalizeEventCode(data.eventCode) } : {}),
+    ...(data.name !== undefined ? { name: data.name } : {}),
+    ...(data.venue !== undefined ? { venue: data.venue } : {}),
+    ...(data.category !== undefined ? { category: data.category } : {}),
+    ...(data.dateTime !== undefined ? { dateTime: data.dateTime } : {}),
+    ...(data.ticketPrice !== undefined ? { ticketPrice: data.ticketPrice } : {}),
   };
-  if (mongoErr.code !== 11000) {
-    return false;
-  }
-  return mongoErr.keyPattern ? 'eventCode' in mongoErr.keyPattern : true;
 }
 
 /**
@@ -103,14 +111,16 @@ export class MongoEventRepository implements EventRepository {
     try {
       const doc = await EventModel.create({
         ...data,
-        eventCode: data.eventCode.trim().toUpperCase(),
+        eventCode: normalizeEventCode(data.eventCode),
       });
       return toEventEntity(doc);
     } catch (error) {
-      if (isDuplicateEventCodeError(error)) {
-        throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
-      }
-      throw error;
+      rethrowDuplicateKeyConflict(
+        error,
+        'Event code already exists',
+        ERROR_CODES.DUPLICATE_EVENT_CODE,
+        'eventCode',
+      );
     }
   }
 
@@ -122,7 +132,7 @@ export class MongoEventRepository implements EventRepository {
 
   /** @inheritdoc */
   public async findByEventCode(eventCode: string): Promise<EventEntity | null> {
-    const doc = await EventModel.findOne({ eventCode: eventCode.trim().toUpperCase() }).exec();
+    const doc = await EventModel.findOne({ eventCode: normalizeEventCode(eventCode) }).exec();
     return doc ? toEventEntity(doc) : null;
   }
 
@@ -136,30 +146,20 @@ export class MongoEventRepository implements EventRepository {
 
   /** @inheritdoc */
   public async updateById(id: string, data: UpdateEventRecord): Promise<EventEntity | null> {
-    const updateFields: Record<string, unknown> = {
-      updatedAt: data.updatedAt,
-      ...(data.eventCode !== undefined
-        ? { eventCode: data.eventCode.trim().toUpperCase() }
-        : {}),
-      ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.venue !== undefined ? { venue: data.venue } : {}),
-      ...(data.category !== undefined ? { category: data.category } : {}),
-      ...(data.dateTime !== undefined ? { dateTime: data.dateTime } : {}),
-      ...(data.ticketPrice !== undefined ? { ticketPrice: data.ticketPrice } : {}),
-    };
-
     try {
       const doc = await EventModel.findByIdAndUpdate(
         id,
-        { $set: updateFields },
+        { $set: buildUpdateFields(data) },
         { new: true, runValidators: true },
       ).exec();
       return doc ? toEventEntity(doc) : null;
     } catch (error) {
-      if (isDuplicateEventCodeError(error)) {
-        throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
-      }
-      throw error;
+      rethrowDuplicateKeyConflict(
+        error,
+        'Event code already exists',
+        ERROR_CODES.DUPLICATE_EVENT_CODE,
+        'eventCode',
+      );
     }
   }
 

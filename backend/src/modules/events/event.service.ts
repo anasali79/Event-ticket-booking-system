@@ -2,8 +2,19 @@ import type { Clock } from '../../common/clock';
 import { ERROR_CODES } from '../../common/constants';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
 import { assertValidObjectId } from '../../common/validation';
-import type { EventEntity, EventRepository, UpdateEventRecord } from './event.repository';
+import {
+  normalizeEventCode,
+  type EventEntity,
+  type EventRepository,
+  type UpdateEventRecord,
+} from './event.repository';
 import type { CreateEventInput, UpdateEventInput } from './event.validators';
+
+function assertFutureDateTime(dateTime: Date, now: Date): void {
+  if (dateTime.getTime() <= now.getTime()) {
+    throw new ValidationError('Event dateTime must be in the future', ERROR_CODES.VALIDATION_ERROR);
+  }
+}
 
 /**
  * Application service encapsulating event creation, listing, update, and deletion rules.
@@ -13,6 +24,15 @@ export class EventService {
     private readonly eventRepository: EventRepository,
     private readonly clock: Clock,
   ) {}
+
+  private async assertUniqueEventCode(rawCode: string, excludeEventId?: string): Promise<string> {
+    const normalizedCode = normalizeEventCode(rawCode);
+    const existing = await this.eventRepository.findByEventCode(normalizedCode);
+    if (existing && existing.id !== excludeEventId) {
+      throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
+    }
+    return normalizedCode;
+  }
 
   /**
    * Creates a new event after verifying future start time and unique normalized `eventCode`.
@@ -24,15 +44,9 @@ export class EventService {
    */
   public async createEvent(input: CreateEventInput): Promise<EventEntity> {
     const now = this.clock.now();
-    if (input.dateTime.getTime() <= now.getTime()) {
-      throw new ValidationError('Event dateTime must be in the future', ERROR_CODES.VALIDATION_ERROR);
-    }
+    assertFutureDateTime(input.dateTime, now);
 
-    const normalizedCode = input.eventCode.trim().toUpperCase();
-    const existing = await this.eventRepository.findByEventCode(normalizedCode);
-    if (existing) {
-      throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
-    }
+    const normalizedCode = await this.assertUniqueEventCode(input.eventCode);
 
     return this.eventRepository.create({
       eventCode: normalizedCode,
@@ -85,22 +99,14 @@ export class EventService {
     }
 
     const now = this.clock.now();
-    if (
-      input.dateTime !== undefined &&
-      input.dateTime.getTime() !== existing.dateTime.getTime() &&
-      input.dateTime.getTime() <= now.getTime()
-    ) {
-      throw new ValidationError('Event dateTime must be in the future', ERROR_CODES.VALIDATION_ERROR);
+    if (input.dateTime !== undefined && input.dateTime.getTime() !== existing.dateTime.getTime()) {
+      assertFutureDateTime(input.dateTime, now);
     }
 
-    let normalizedCode: string | undefined;
-    if (input.eventCode !== undefined) {
-      normalizedCode = input.eventCode.trim().toUpperCase();
-      const existingByCode = await this.eventRepository.findByEventCode(normalizedCode);
-      if (existingByCode && existingByCode.id !== id) {
-        throw new ConflictError('Event code already exists', ERROR_CODES.DUPLICATE_EVENT_CODE);
-      }
-    }
+    const normalizedCode =
+      input.eventCode !== undefined
+        ? await this.assertUniqueEventCode(input.eventCode, id)
+        : undefined;
 
     const updatePayload: UpdateEventRecord = {
       ...(normalizedCode !== undefined ? { eventCode: normalizedCode } : {}),

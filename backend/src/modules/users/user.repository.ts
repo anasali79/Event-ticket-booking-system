@@ -1,5 +1,5 @@
 import { ERROR_CODES, type UserRole } from '../../common/constants';
-import { ConflictError } from '../../common/errors';
+import { rethrowDuplicateKeyConflict } from '../../common/mongoErrors';
 import { UserModel, type UserDocument } from './user.model';
 
 /**
@@ -69,15 +69,6 @@ function toUserEntity(doc: UserDocument): UserEntity {
   };
 }
 
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: number }).code === 11000
-  );
-}
-
 /**
  * MongoDB-backed UserRepository implementation using Mongoose.
  */
@@ -103,10 +94,12 @@ export class MongoUserRepository implements UserRepository {
       });
       return toUserEntity(doc);
     } catch (error) {
-      if (isDuplicateKeyError(error)) {
-        throw new ConflictError('Email is already registered', ERROR_CODES.EMAIL_ALREADY_REGISTERED);
-      }
-      throw error;
+      rethrowDuplicateKeyConflict(
+        error,
+        'Email is already registered',
+        ERROR_CODES.EMAIL_ALREADY_REGISTERED,
+        'email',
+      );
     }
   }
 }
