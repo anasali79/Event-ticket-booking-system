@@ -4,6 +4,7 @@ import { DOMAIN_LIMITS, ERROR_CODES, EVENT_CATEGORIES } from '../../../src/commo
 import { createErrorHandler } from '../../../src/middleware/errorHandler';
 import { validateBody } from '../../../src/middleware/validate';
 import {
+  addSeatsSchema,
   createEventSchema,
   eventSearchQuerySchema,
   updateEventSchema,
@@ -319,6 +320,68 @@ describe('Event Zod validators', () => {
 
       for (const payload of injectionPayloads) {
         expect(() => eventSearchQuerySchema.parse(payload)).toThrow();
+      }
+    });
+  });
+
+  describe('addSeatsSchema', () => {
+    it('should accept integer seats from 1 up to DOMAIN_LIMITS.MAX_SEATS and strip unknown fields', () => {
+      expect(addSeatsSchema.parse({ seats: 1 })).toEqual({ seats: 1 });
+      expect(addSeatsSchema.parse({ seats: 50, extraField: 'ignored' })).toEqual({ seats: 50 });
+      expect(addSeatsSchema.parse({ seats: DOMAIN_LIMITS.MAX_SEATS })).toEqual({
+        seats: DOMAIN_LIMITS.MAX_SEATS,
+      });
+    });
+
+    it('should reject missing, zero, negative, float, string, null, non-finite, over-max, and object seats payloads', () => {
+      const invalidPayloads: unknown[] = [
+        {},
+        { seats: undefined },
+        { seats: 0 },
+        { seats: -1 },
+        { seats: -100 },
+        { seats: 1.5 },
+        { seats: '5' },
+        { seats: null },
+        { seats: DOMAIN_LIMITS.MAX_SEATS + 1 },
+        { seats: Number.NaN },
+        { seats: Number.POSITIVE_INFINITY },
+        { seats: true },
+        { seats: [5] },
+        { seats: { $gt: 0 } },
+        null,
+      ];
+
+      for (const payload of invalidPayloads) {
+        expect(() => addSeatsSchema.parse(payload)).toThrow();
+      }
+    });
+
+    it('should produce HTTP 400 VALIDATION_ERROR via validateBody for invalid add-seats inputs', async () => {
+      const app = express();
+      app.use(express.json());
+      app.post('/probe/:id/add-seats', validateBody(addSeatsSchema), (req, res) => {
+        res.status(200).json({ data: req.body });
+      });
+      app.use(createErrorHandler({ isProduction: true }));
+
+      const badBodies: unknown[] = [
+        {},
+        { seats: 0 },
+        { seats: -5 },
+        { seats: 1.5 },
+        { seats: '5' },
+        { seats: null },
+        { seats: 100_001 },
+      ];
+
+      for (const body of badBodies) {
+        const res = await request(app)
+          .post('/probe/507f1f77bcf86cd799439011/add-seats')
+          .send(body as object);
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
       }
     });
   });

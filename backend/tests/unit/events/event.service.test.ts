@@ -1,5 +1,5 @@
 import { FixedClock } from '../../../src/common/clock';
-import { ERROR_CODES } from '../../../src/common/constants';
+import { DOMAIN_LIMITS, ERROR_CODES } from '../../../src/common/constants';
 import { ConflictError, NotFoundError, ValidationError } from '../../../src/common/errors';
 import { EventService } from '../../../src/modules/events/event.service';
 import type { UpdateEventInput } from '../../../src/modules/events/event.validators';
@@ -583,6 +583,150 @@ describe('EventService (unit)', () => {
         statusCode: 400,
         code: ERROR_CODES.VALIDATION_ERROR,
       });
+    });
+  });
+
+  describe('addSeats', () => {
+    it('should increment seatsAvailable, preserve other fields and createdAt, and set updatedAt from Clock', async () => {
+      // Arrange
+      const { service, clock } = createSut();
+      const created = await service.createEvent({
+        eventCode: 'SEAT-01',
+        name: 'Arena Concert',
+        venue: 'Main Arena',
+        category: 'concert',
+        dateTime: futureDate,
+        ticketPrice: 299.5,
+        seatsAvailable: 25,
+      });
+
+      // Act
+      clock.advanceMs(15 * 60 * 1000);
+      const updated = await service.addSeats(created.id, 15);
+
+      // Assert
+      expect(updated).toEqual({
+        ...created,
+        seatsAvailable: 40,
+        createdAt: baseNow,
+        updatedAt: new Date(baseNow.getTime() + 15 * 60 * 1000),
+      });
+    });
+
+    it('should allow adding seats to a sold-out event (0 -> n) and up to exact MAX_SEATS capacity', async () => {
+      const { service, repo, clock } = createSut();
+      const soldOut = repo.seed({
+        eventCode: 'SOLD-OUT',
+        name: 'Sold Out Show',
+        venue: 'Grand Hall',
+        category: 'theatre',
+        dateTime: futureDate,
+        ticketPrice: 150,
+        seatsAvailable: 0,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+      const nearCap = repo.seed({
+        eventCode: 'NEAR-CAP',
+        name: 'Near Cap Show',
+        venue: 'Grand Hall',
+        category: 'conference',
+        dateTime: futureDate,
+        ticketPrice: 150,
+        seatsAvailable: DOMAIN_LIMITS.MAX_SEATS - 10,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+
+      clock.advanceMs(5_000);
+      const restocked = await service.addSeats(soldOut.id, 50);
+      const toppedOut = await service.addSeats(nearCap.id, 10);
+
+      expect(restocked.seatsAvailable).toBe(50);
+      expect(restocked.updatedAt).toEqual(new Date(baseNow.getTime() + 5_000));
+      expect(toppedOut.seatsAvailable).toBe(DOMAIN_LIMITS.MAX_SEATS);
+    });
+
+    it('should reject malformed event id with 400 VALIDATION_ERROR', async () => {
+      const { service } = createSut();
+
+      for (const badId of ['not-an-id', 'abcdefghijkl']) {
+        await expect(service.addSeats(badId, 10)).rejects.toMatchObject({
+          statusCode: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+    });
+
+    it('should throw 404 EVENT_NOT_FOUND when event does not exist', async () => {
+      const { service } = createSut();
+
+      await expect(service.addSeats(validObjectId, 10)).rejects.toMatchObject({
+        statusCode: 404,
+        code: ERROR_CODES.EVENT_NOT_FOUND,
+      });
+    });
+
+    it('should enforce integer and range bounds in service layer with 400 VALIDATION_ERROR', async () => {
+      const { service, repo } = createSut();
+      const created = repo.seed({
+        eventCode: 'GUARD-01',
+        name: 'Guarded Event',
+        venue: 'Hall',
+        category: 'other',
+        dateTime: futureDate,
+        ticketPrice: 50,
+        seatsAvailable: 10,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+
+      const invalidSeats: unknown[] = [
+        0,
+        -1,
+        1.5,
+        '5',
+        null,
+        undefined,
+        Number.NaN,
+        DOMAIN_LIMITS.MAX_SEATS + 1,
+      ];
+
+      for (const seats of invalidSeats) {
+        await expect(
+          service.addSeats(created.id, seats as number),
+        ).rejects.toMatchObject({
+          statusCode: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+
+      expect((await repo.findById(created.id))?.seatsAvailable).toBe(10);
+    });
+
+    it('should throw 400 VALIDATION_ERROR and keep seats unchanged when total would exceed MAX_SEATS', async () => {
+      const { service, repo } = createSut();
+      const nearMax = repo.seed({
+        eventCode: 'CAP-99990',
+        name: 'Almost Full Stadium',
+        venue: 'Mega Stadium',
+        category: 'sports',
+        dateTime: futureDate,
+        ticketPrice: 500,
+        seatsAvailable: 99_990,
+        createdAt: baseNow,
+        updatedAt: baseNow,
+      });
+
+      await expect(service.addSeats(nearMax.id, 11)).rejects.toMatchObject({
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: `Total seats available cannot exceed ${DOMAIN_LIMITS.MAX_SEATS}`,
+      });
+
+      const unchanged = await repo.findById(nearMax.id);
+      expect(unchanged?.seatsAvailable).toBe(99_990);
+      expect(unchanged?.updatedAt).toEqual(baseNow);
     });
   });
 });

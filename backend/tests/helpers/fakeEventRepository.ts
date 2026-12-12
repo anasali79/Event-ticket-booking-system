@@ -1,4 +1,4 @@
-import { ERROR_CODES } from '../../src/common/constants';
+import { DOMAIN_LIMITS, ERROR_CODES } from '../../src/common/constants';
 import { ConflictError } from '../../src/common/errors';
 import type {
   CreateEventRecord,
@@ -161,5 +161,33 @@ export class FakeEventRepository implements EventRepository {
     }
     this.events.splice(index, 1);
     return true;
+  }
+
+  public async addSeats(
+    id: string,
+    seats: number,
+    updatedAt: Date,
+  ): Promise<
+    | { status: 'updated'; event: EventEntity }
+    | { status: 'not_found' }
+    | { status: 'max_seats_exceeded' }
+  > {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      return { status: 'not_found' };
+    }
+
+    const current = this.events[index];
+    if (current.seatsAvailable > DOMAIN_LIMITS.MAX_SEATS - seats) {
+      return { status: 'max_seats_exceeded' };
+    }
+
+    const updated: EventEntity = {
+      ...current,
+      seatsAvailable: current.seatsAvailable + seats,
+      updatedAt: new Date(updatedAt.getTime()),
+    };
+    this.events[index] = updated;
+    return { status: 'updated', event: cloneEvent(updated) };
   }
 }
