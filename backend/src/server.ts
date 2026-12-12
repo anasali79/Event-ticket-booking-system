@@ -4,6 +4,10 @@ import { createApp } from './app';
 import { SystemClock } from './common/clock';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { parseEnv } from './config/env';
+import { AuthService } from './modules/auth/auth.service';
+import { BcryptPasswordHasher } from './modules/auth/passwordHasher';
+import { JwtTokenService } from './modules/auth/tokenService';
+import { MongoUserRepository } from './modules/users/user.repository';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
@@ -11,9 +15,19 @@ async function bootstrap(): Promise<void> {
   const env = parseEnv(process.env);
   await connectDatabase(env.MONGODB_URI);
 
+  const clock = new SystemClock();
+  const userRepository = new MongoUserRepository();
+  const passwordHasher = new BcryptPasswordHasher(env.BCRYPT_ROUNDS);
+  const tokenService = new JwtTokenService(
+    { secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN },
+    clock,
+  );
+  const authService = new AuthService(userRepository, passwordHasher, tokenService, clock);
+
   const app = createApp({
     env,
-    clock: new SystemClock(),
+    clock,
+    authService,
   });
 
   const server = app.listen(env.PORT, () => {

@@ -5,6 +5,8 @@ import type { Clock } from './common/clock';
 import { DOMAIN_LIMITS } from './common/constants';
 import type { EnvConfig } from './config/env';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler';
+import { createAuthRouter, type AuthRateLimitOptions } from './modules/auth/auth.routes';
+import type { AuthService } from './modules/auth/auth.service';
 
 /**
  * Dependencies injected into the Express application composition root.
@@ -14,6 +16,10 @@ export interface AppDeps {
   env: Pick<EnvConfig, 'NODE_ENV' | 'CORS_ORIGIN'>;
   /** Clock dependency injected for deterministic time handling across modules. */
   clock: Clock;
+  /** Optional auth service mounted at `/api/auth`. */
+  authService?: AuthService;
+  /** Optional rate-limit overrides for `/api/auth` (relaxed in integration tests). */
+  authRateLimit?: AuthRateLimitOptions;
 }
 
 /**
@@ -36,6 +42,10 @@ export function createApp(deps: AppDeps): Express {
   app.get('/api/health', (_req: Request, res: Response) => {
     res.status(200).json({ data: { status: 'ok' } });
   });
+
+  if (deps.authService) {
+    app.use('/api/auth', createAuthRouter(deps.authService, deps.authRateLimit));
+  }
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ isProduction: deps.env.NODE_ENV === 'production' }));
