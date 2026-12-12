@@ -7,6 +7,8 @@ import { parseEnv } from './config/env';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher } from './modules/auth/passwordHasher';
 import { JwtTokenService } from './modules/auth/tokenService';
+import { MongoEventRepository } from './modules/events/event.repository';
+import { EventService } from './modules/events/event.service';
 import { MongoUserRepository } from './modules/users/user.repository';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -23,11 +25,15 @@ async function bootstrap(): Promise<void> {
     clock,
   );
   const authService = new AuthService(userRepository, passwordHasher, tokenService, clock);
+  const eventRepository = new MongoEventRepository();
+  const eventService = new EventService(eventRepository, clock);
 
   const app = createApp({
     env,
     clock,
     authService,
+    tokenService,
+    eventService,
   });
 
   const server = app.listen(env.PORT, () => {

@@ -7,6 +7,9 @@ import type { EnvConfig } from './config/env';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createAuthRouter, type AuthRateLimitOptions } from './modules/auth/auth.routes';
 import type { AuthService } from './modules/auth/auth.service';
+import type { TokenService } from './modules/auth/tokenService';
+import { createEventsRouter } from './modules/events/event.routes';
+import type { EventService } from './modules/events/event.service';
 
 /**
  * Dependencies injected into the Express application composition root.
@@ -20,6 +23,10 @@ export interface AppDeps {
   authService?: AuthService;
   /** Optional rate-limit overrides for `/api/auth` (relaxed in integration tests). */
   authRateLimit?: AuthRateLimitOptions;
+  /** Optional JWT verifier used by authenticated routes such as `/api/events`. */
+  tokenService?: TokenService;
+  /** Optional event service mounted at `/api/events`. */
+  eventService?: EventService;
 }
 
 /**
@@ -45,6 +52,10 @@ export function createApp(deps: AppDeps): Express {
 
   if (deps.authService) {
     app.use('/api/auth', createAuthRouter(deps.authService, deps.authRateLimit));
+  }
+
+  if (deps.eventService && deps.tokenService) {
+    app.use('/api/events', createEventsRouter(deps.eventService, deps.tokenService));
   }
 
   app.use(notFoundHandler);
