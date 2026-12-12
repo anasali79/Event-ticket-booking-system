@@ -55,6 +55,42 @@ export class FakeBookingRepository implements BookingRepository {
     return found ? cloneBooking(found) : null;
   }
 
+  public async findByUserId(userId: string): Promise<BookingEntity[]> {
+    return this.bookings
+      .filter((booking) => booking.userId === userId)
+      .sort((a, b) => b.bookedAt.getTime() - a.bookedAt.getTime() || b.id.localeCompare(a.id))
+      .map(cloneBooking);
+  }
+
+  public async claimCancellation(
+    bookingId: string,
+    userId: string,
+    cancelledAt: Date,
+  ): Promise<BookingEntity | null> {
+    const booking = this.bookings.find(
+      (item) => item.id === bookingId && item.userId === userId && item.status === 'confirmed',
+    );
+    if (!booking) {
+      return null;
+    }
+
+    booking.status = 'cancelled';
+    booking.cancelledAt = new Date(cancelledAt.getTime());
+    return cloneBooking(booking);
+  }
+
+  public async revertCancellation(bookingId: string, userId: string): Promise<void> {
+    const booking = this.bookings.find(
+      (item) => item.id === bookingId && item.userId === userId && item.status === 'cancelled',
+    );
+    if (!booking) {
+      return;
+    }
+
+    booking.status = 'confirmed';
+    delete booking.cancelledAt;
+  }
+
   public async existsForEvent(eventId: string): Promise<boolean> {
     return this.bookings.some((booking) => booking.eventId === eventId);
   }

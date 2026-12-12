@@ -65,6 +65,11 @@ export class FakeEventRepository implements EventRepository {
     return found ? cloneEvent(found) : null;
   }
 
+  public async findByIds(ids: string[]): Promise<EventEntity[]> {
+    const idSet = new Set(ids);
+    return this.events.filter((event) => idSet.has(event.id)).map(cloneEvent);
+  }
+
   public async findByEventCode(eventCode: string): Promise<EventEntity | null> {
     const normalizedCode = eventCode.trim().toUpperCase();
     const found = this.events.find((event) => event.eventCode === normalizedCode);
