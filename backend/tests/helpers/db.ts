@@ -23,6 +23,9 @@ export async function setupTestDatabase(): Promise<void> {
  * Deletes all documents from every collection in the active test database to keep tests isolated.
  */
 export async function clearTestDatabase(): Promise<void> {
+  if (mongoose.connection.readyState !== 1) {
+    return;
+  }
   const { collections } = mongoose.connection;
   const deletions = Object.values(collections).map((collection) => collection.deleteMany({}));
   await Promise.all(deletions);

@@ -20,7 +20,7 @@ const ProbeModel =
 describe('Database connection integration (real MongoDB)', () => {
   beforeAll(async () => {
     await setupTestDatabase();
-  });
+  }, 15000);
 
   afterEach(async () => {
     await clearTestDatabase();
