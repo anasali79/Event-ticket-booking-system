@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import type { EventSearchCriteria } from './event.repository';
 import type { EventService } from './event.service';
 import type { CreateEventInput, UpdateEventInput } from './event.validators';
 
@@ -22,6 +23,15 @@ export class EventController {
    */
   public listUpcoming = async (_req: Request, res: Response): Promise<void> => {
     const events = await this.eventService.listUpcomingEvents();
+    res.status(200).json({ data: events });
+  };
+
+  /**
+   * Handles `GET /api/events/search` and responds with HTTP 200 and `{ data: events }`.
+   */
+  public search = async (req: Request, res: Response): Promise<void> => {
+    const criteria = req.validatedQuery as EventSearchCriteria;
+    const events = await this.eventService.searchEvents(criteria);
     res.status(200).json({ data: events });
   };
 

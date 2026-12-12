@@ -19,3 +19,22 @@ export function validateBody(schema: ZodTypeAny): RequestHandler {
     next();
   };
 }
+
+/**
+ * Validates `req.query` against a Zod schema, storing the parsed result on `req.validatedQuery`
+ * or forwarding validation failures to the central error handler.
+ *
+ * @param schema - Zod schema used to validate and normalize query parameters.
+ * @returns Express middleware function.
+ */
+export function validateQuery(schema: ZodTypeAny): RequestHandler {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(req.query);
+    if (!parsed.success) {
+      next(parsed.error);
+      return;
+    }
+    req.validatedQuery = parsed.data;
+    next();
+  };
+}

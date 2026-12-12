@@ -2,11 +2,15 @@ import { Router } from 'express';
 import { asyncHandler } from '../../common/asyncHandler';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
-import { validateBody } from '../../middleware/validate';
+import { validateBody, validateQuery } from '../../middleware/validate';
 import type { TokenService } from '../auth/tokenService';
 import { EventController } from './event.controller';
 import type { EventService } from './event.service';
-import { createEventSchema, updateEventSchema } from './event.validators';
+import {
+  createEventSchema,
+  eventSearchQuerySchema,
+  updateEventSchema,
+} from './event.validators';
 
 /**
  * Builds the `/api/events` router enforcing JWT authentication on all routes
@@ -23,6 +27,7 @@ export function createEventsRouter(eventService: EventService, tokenService: Tok
   router.use(authenticate(tokenService));
 
   router.get('/', asyncHandler(controller.listUpcoming));
+  router.get('/search', validateQuery(eventSearchQuerySchema), asyncHandler(controller.search));
   router.post(
     '/',
     authorize('admin'),
