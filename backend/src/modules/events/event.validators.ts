@@ -131,6 +131,25 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
  */
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
+/**
+ * Zod schema for `POST /api/events/:id/add-seats` request body validation.
+ */
+export const addSeatsSchema = z.object({
+  seats: z
+    .number({
+      required_error: 'Seats is required',
+      invalid_type_error: 'Seats must be a number',
+    })
+    .int('Seats must be an integer')
+    .min(1, 'Seats must be at least 1')
+    .max(DOMAIN_LIMITS.MAX_SEATS, `Seats cannot exceed ${DOMAIN_LIMITS.MAX_SEATS}`),
+});
+
+/**
+ * Parsed request input shape for adding seats to an event.
+ */
+export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
+
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const NUMERIC_PRICE_PATTERN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 const ISO_DATETIME_WITH_OFFSET_SCHEMA = z.string().datetime({ offset: true });

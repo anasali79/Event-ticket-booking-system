@@ -1,4 +1,4 @@
-import { ERROR_CODES, type EventCategory } from '../../common/constants';
+import { DOMAIN_LIMITS, ERROR_CODES, type EventCategory } from '../../common/constants';
 import { rethrowDuplicateKeyConflict } from '../../common/mongoErrors';
 import { EventModel, type EventDocument } from './event.model';
 import { buildEventSearchFilter, type EventSearchCriteria } from './eventSearchFilter';
@@ -51,6 +51,14 @@ export interface UpdateEventRecord {
 }
 
 /**
+ * Outcome of an atomic conditional seat-increment operation.
+ */
+export type AddSeatsResult =
+  | { status: 'updated'; event: EventEntity }
+  | { status: 'not_found' }
+  | { status: 'max_seats_exceeded' };
+
+/**
  * Persistence contract for reading, creating, updating, and deleting events.
  */
 export interface EventRepository {
@@ -68,6 +76,8 @@ export interface EventRepository {
   updateById(id: string, data: UpdateEventRecord): Promise<EventEntity | null>;
   /** Deletes an event by id, returning true when a document was deleted. */
   deleteById(id: string): Promise<boolean>;
+  /** Atomically increments `seatsAvailable` when total stays within `DOMAIN_LIMITS.MAX_SEATS`. */
+  addSeats(id: string, seats: number, updatedAt: Date): Promise<AddSeatsResult>;
 }
 
 /**
@@ -179,5 +189,27 @@ export class MongoEventRepository implements EventRepository {
   public async deleteById(id: string): Promise<boolean> {
     const doc = await EventModel.findByIdAndDelete(id).exec();
     return doc !== null;
+  }
+
+  /** @inheritdoc */
+  public async addSeats(id: string, seats: number, updatedAt: Date): Promise<AddSeatsResult> {
+    const doc = await EventModel.findOneAndUpdate(
+      {
+        _id: id,
+        seatsAvailable: { $lte: DOMAIN_LIMITS.MAX_SEATS - seats },
+      },
+      {
+        $inc: { seatsAvailable: seats },
+        $set: { updatedAt },
+      },
+      { new: true },
+    ).exec();
+
+    if (doc) {
+      return { status: 'updated', event: toEventEntity(doc) };
+    }
+
+    const exists = await EventModel.exists({ _id: id });
+    return exists ? { status: 'max_seats_exceeded' } : { status: 'not_found' };
   }
 }

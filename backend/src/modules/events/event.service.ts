@@ -1,5 +1,5 @@
 import type { Clock } from '../../common/clock';
-import { ERROR_CODES } from '../../common/constants';
+import { DOMAIN_LIMITS, ERROR_CODES } from '../../common/constants';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
 import { assertValidObjectId } from '../../common/validation';
 import {
@@ -185,5 +185,38 @@ export class EventService {
     if (!deleted) {
       throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
     }
+  }
+
+  /**
+   * Atomically increments `seatsAvailable` for an existing event while enforcing
+   * ObjectId validity, positive integer bounds, and `DOMAIN_LIMITS.MAX_SEATS`.
+   *
+   * @param id - Target event ObjectId string.
+   * @param seats - Whole number of seats to add (`1..DOMAIN_LIMITS.MAX_SEATS`).
+   * @returns Updated event entity.
+   * @throws {ValidationError} When `id` is malformed, `seats` is out of bounds, or total exceeds `DOMAIN_LIMITS.MAX_SEATS`.
+   * @throws {NotFoundError} When no event matches `id`.
+   */
+  public async addSeats(id: string, seats: number): Promise<EventEntity> {
+    assertValidObjectId(id, 'event');
+
+    if (!Number.isInteger(seats) || seats < 1 || seats > DOMAIN_LIMITS.MAX_SEATS) {
+      throw new ValidationError(
+        `Seats must be an integer between 1 and ${DOMAIN_LIMITS.MAX_SEATS}`,
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+
+    const result = await this.eventRepository.addSeats(id, seats, this.clock.now());
+    if (result.status === 'not_found') {
+      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+    }
+    if (result.status === 'max_seats_exceeded') {
+      throw new ValidationError(
+        `Total seats available cannot exceed ${DOMAIN_LIMITS.MAX_SEATS}`,
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+    return result.event;
   }
 }
