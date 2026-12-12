@@ -62,3 +62,28 @@ This log records AI assistance phase by phase for transparency and reflection.
 - **What AI generated**: Delegated via `tdd-backend-engineer` subagent: `addSeatsSchema`, atomic conditional `$inc` `MongoEventRepository.addSeats`, `EventService.addSeats`, `EventController.addSeats`, admin route guard, and unit + 10-way concurrent integration tests.
 - **What I reviewed or changed**: Verified conditional `seatsAvailable <= 100000 - seats` filter inside a single `findOneAndUpdate` call (distinguishing `404 EVENT_NOT_FOUND` vs `400` cap exceeded without read-modify-write races) and extracted shared `seatCountSchema` / `assertValidSeatsCount` helpers.
 - **What I learned**: Combining `$inc` with an upper-bound predicate in one `findOneAndUpdate` statement prevents both lost updates and overshooting the 100,000-seat limit under concurrent requests without needing multi-document transactions.
+
+
+## Phase 6 — Ticket Booking Core & Event Delete Guard
+
+- **Phase**: Phase 6 — `POST /api/events/:id/book` and delete protection
+- **Date**: 2026-12-12
+- **What AI generated**: Delegated via `backend-coordinator`: `src/common/money.ts`, `BookingModel`, `MongoBookingRepository`, `booking.validators.ts` (`INVALID_TICKET_COUNT`), `BookingService.book` with seat-release compensation, atomic conditional `reserveSeats` in `EventRepository`, `EventService.deleteEvent` booking guard (`EVENT_HAS_BOOKINGS`), and unit + concurrency integration tests.
+- **What I reviewed or changed**: Verified integer minor-unit arithmetic (`19.99 * 3 = 59.97`, `0.1 * 3 = 0.3`), ensured `validateBody` emits `INVALID_TICKET_COUNT` rather than generic `VALIDATION_ERROR`, tested 10-way parallel oversell prevention on 5 seats, and extracted `unwrapReservedEvent`.
+- **What I learned**: Conditional `findOneAndUpdate` (`seatsAvailable >= tickets && dateTime > now`) guarantees zero overselling without multi-document transactions when paired with compensating seat restoration on downstream failure.
+
+## Phase 7 — My Bookings & Cancellation
+
+- **Phase**: Phase 7 — `GET /api/bookings/me` and `POST /api/bookings/:id/cancel`
+- **Date**: 2026-12-12
+- **What AI generated**: `BookingService.listMyBookings` (newest-first with batched event summaries and `Clock`-computed `canCancel`), `BookingService.cancelBooking` (ownership, start-boundary, idempotency, atomic `claimCancellation`, and `revertCancellation` compensation), HTTP routes, and unit + integration tests.
+- **What I reviewed or changed**: Caught test-clock drift past the 1-day JWT TTL in `bookings.meAndCancel.integration.test.ts` and adjusted future fixture offsets within the token window; reviewed two-way parallel cancellation race tests and extracted `assertCancellableBooking` / `releaseSeatsWithCompensation`.
+- **What I learned**: Claiming cancellation atomically (`status: 'confirmed' -> 'cancelled'`) before returning seats prevents double seat refunds under concurrent cancel requests.
+
+## Phase 8 — Backend Hardening, API Docs & Test Report
+
+- **Phase**: Phase 8 — Security hardening, `docs/API.md`, and `docs/TEST_REPORT.md`
+- **Date**: 2026-12-12
+- **What AI generated**: Security integration suite (`helmet`, strict CORS, 10kb `413 PAYLOAD_TOO_LARGE`, rate limiting, NoSQL operator rejection, prod 500 stack redaction), `morgan` logging disabled in `test`, `docs/API.md`, `scripts/generate-test-report.mjs`, and `docs/TEST_REPORT.md`.
+- **What I reviewed or changed**: Extracted shared `formatZodIssues`, segregated `BookingEventStore` per ISP, verified all 35 `backend/src` files hit 100.00% coverage across 29 suites (219 tests), and ran `npm run lint`, `npm run build`, and `npm run test:cov` directly before pushing.
+- **What I learned**: Generating `docs/TEST_REPORT.md` directly from Jest JSON output keeps reported coverage numbers verifiable and synchronized with the real test suite.
