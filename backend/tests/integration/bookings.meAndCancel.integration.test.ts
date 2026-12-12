@@ -18,8 +18,8 @@ import {
 
 describe('GET /api/bookings/me and POST /api/bookings/:id/cancel integration (real MongoDB)', () => {
   const fixedNow = new Date('2026-12-20T12:00:00.000Z');
-  const soonerDate = new Date('2026-12-24T18:00:00.000Z');
-  const laterDate = new Date('2026-12-28T18:00:00.000Z');
+  const soonerDate = new Date('2026-12-20T14:00:00.000Z');
+  const laterDate = new Date('2026-12-20T18:00:00.000Z');
   const secret = 'bookings-me-cancel-integration-secret-32';
   const missingObjectId = '507f1f77bcf86cd799439011';
   const userAId = new mongoose.Types.ObjectId().toString();
