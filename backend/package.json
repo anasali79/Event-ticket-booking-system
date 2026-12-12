@@ -11,6 +11,7 @@
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "test:cov": "jest --runInBand --coverage",
+    "test:report": "node scripts/generate-test-report.mjs",
     "lint": "eslint src tests",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "seed:admin": "tsx src/scripts/seed-admin.ts"
