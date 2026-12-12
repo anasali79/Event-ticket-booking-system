@@ -183,4 +183,52 @@ export class FakeEventRepository implements EventRepository {
     this.events[index] = updated;
     return { status: 'updated', event: cloneEvent(updated) };
   }
+
+  public async reserveSeats(
+    id: string,
+    tickets: number,
+    now: Date,
+  ): Promise<
+    | { status: 'reserved'; event: EventEntity }
+    | { status: 'not_found' }
+    | { status: 'already_started' }
+    | { status: 'insufficient_seats' }
+  > {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      return { status: 'not_found' };
+    }
+
+    const current = this.events[index];
+    if (current.dateTime.getTime() <= now.getTime()) {
+      return { status: 'already_started' };
+    }
+    if (current.seatsAvailable < tickets) {
+      return { status: 'insufficient_seats' };
+    }
+
+    const updated: EventEntity = {
+      ...current,
+      seatsAvailable: current.seatsAvailable - tickets,
+      updatedAt: new Date(now.getTime()),
+    };
+    this.events[index] = updated;
+    return { status: 'reserved', event: cloneEvent(updated) };
+  }
+
+  public async releaseSeats(id: string, tickets: number, now: Date): Promise<EventEntity | null> {
+    const index = this.events.findIndex((event) => event.id === id);
+    if (index === -1) {
+      return null;
+    }
+
+    const current = this.events[index];
+    const updated: EventEntity = {
+      ...current,
+      seatsAvailable: current.seatsAvailable + tickets,
+      updatedAt: new Date(now.getTime()),
+    };
+    this.events[index] = updated;
+    return cloneEvent(updated);
+  }
 }
