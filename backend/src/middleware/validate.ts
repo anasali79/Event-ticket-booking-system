@@ -2,6 +2,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { ZodTypeAny } from 'zod';
 import type { ErrorCode } from '../common/constants';
 import { ValidationError } from '../common/errors';
+import { formatZodIssues } from '../common/validation';
 
 function createValidator(
   schema: ZodTypeAny,
@@ -13,10 +14,7 @@ function createValidator(
     const parsed = schema.safeParse(select(req));
     if (!parsed.success) {
       if (errorCode) {
-        const details = parsed.error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        }));
+        const details = formatZodIssues(parsed.error);
         next(new ValidationError(details[0].message, errorCode, details));
         return;
       }

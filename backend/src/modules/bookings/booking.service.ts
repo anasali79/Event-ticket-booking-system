@@ -7,6 +7,14 @@ import type { EventEntity, EventRepository, ReserveSeatsResult } from '../events
 import type { BookingEntity, BookingRepository } from './booking.repository';
 
 /**
+ * Segregated event persistence contract required by BookingService (ISP/DIP).
+ */
+export type BookingEventStore = Pick<
+  EventRepository,
+  'findById' | 'findByIds' | 'reserveSeats' | 'releaseSeats'
+>;
+
+/**
  * Compact event details attached to each item returned by `GET /api/bookings/me`.
  */
 export interface BookingEventSummary {
@@ -87,7 +95,7 @@ function assertCancellableBooking(booking: BookingEntity | null, userId: string)
 export class BookingService {
   constructor(
     private readonly bookingRepository: BookingRepository,
-    private readonly eventRepository: EventRepository,
+    private readonly eventRepository: BookingEventStore,
     private readonly clock: Clock,
   ) {}
 

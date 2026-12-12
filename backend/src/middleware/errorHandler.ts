@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { ERROR_CODES } from '../common/constants';
 import { AppError, NotFoundError } from '../common/errors';
+import { formatZodIssues } from '../common/validation';
 
 /**
  * Configuration options for the central Express error handler middleware.
@@ -20,15 +21,15 @@ export interface ErrorHandlerOptions {
  */
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
   next(
-    new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`, ERROR_CODES.ROUTE_NOT_FOUND),
+    new NotFoundError(
+      `Route ${req.method} ${req.originalUrl} not found`,
+      ERROR_CODES.ROUTE_NOT_FOUND,
+    ),
   );
 }
 
 function isPayloadTooLargeError(err: unknown): err is Error {
-  return (
-    err instanceof Error &&
-    (err as Error & { type?: unknown }).type === 'entity.too.large'
-  );
+  return err instanceof Error && (err as Error & { type?: unknown }).type === 'entity.too.large';
 }
 
 /**
@@ -53,15 +54,11 @@ export function createErrorHandler(
     }
 
     if (err instanceof ZodError) {
-      const details = err.issues.map((issue) => ({
-        path: issue.path.join('.'),
-        message: issue.message,
-      }));
       res.status(400).json({
         error: {
           code: ERROR_CODES.VALIDATION_ERROR,
           message: 'Validation failed',
-          details,
+          details: formatZodIssues(err),
         },
       });
       return;
