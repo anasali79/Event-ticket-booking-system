@@ -6,7 +6,12 @@ import { validateBody, validateQuery } from '../../middleware/validate';
 import type { TokenService } from '../auth/tokenService';
 import { EventController } from './event.controller';
 import type { EventService } from './event.service';
-import { createEventSchema, eventSearchQuerySchema, updateEventSchema } from './event.validators';
+import {
+  addSeatsSchema,
+  createEventSchema,
+  eventSearchQuerySchema,
+  updateEventSchema,
+} from './event.validators';
 
 /**
  * Builds the `/api/events` router enforcing JWT authentication on all routes
@@ -37,6 +42,12 @@ export function createEventsRouter(eventService: EventService, tokenService: Tok
     asyncHandler(controller.update),
   );
   router.delete('/:id', authorize('admin'), asyncHandler(controller.remove));
+  router.post(
+    '/:id/add-seats',
+    authorize('admin'),
+    validateBody(addSeatsSchema),
+    asyncHandler(controller.addSeats),
+  );
 
   return router;
 }

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import type { EventSearchCriteria } from './event.repository';
 import type { EventService } from './event.service';
-import type { CreateEventInput, UpdateEventInput } from './event.validators';
+import type { AddSeatsInput, CreateEventInput, UpdateEventInput } from './event.validators';
 
 /**
  * Thin HTTP controller translating `/api/events` Express requests to EventService calls.
@@ -50,5 +50,14 @@ export class EventController {
   public remove = async (req: Request, res: Response): Promise<void> => {
     await this.eventService.deleteEvent(req.params.id);
     res.status(204).send();
+  };
+
+  /**
+   * Handles `POST /api/events/:id/add-seats` and responds with HTTP 200 and `{ data: event }`.
+   */
+  public addSeats = async (req: Request, res: Response): Promise<void> => {
+    const { seats } = req.body as AddSeatsInput;
+    const event = await this.eventService.addSeats(req.params.id, seats);
+    res.status(200).json({ data: event });
   };
 }
