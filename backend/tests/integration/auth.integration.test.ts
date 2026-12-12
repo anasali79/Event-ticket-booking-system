@@ -77,7 +77,33 @@ describe('Auth HTTP endpoints integration (real MongoDB)', () => {
 
       const repo = new MongoUserRepository();
       const fetched = await repo.findById(res.body.data.user.id);
+      const missing = await repo.findById('507f1f77bcf86cd799439011');
       expect(fetched?.email).toBe('anas.ali@example.com');
+      expect(missing).toBeNull();
+    });
+
+    it('should enforce unique email index directly at MongoUserRepository.create with 409', async () => {
+      const repo = new MongoUserRepository();
+      await repo.create({
+        name: 'First',
+        email: 'unique-index@example.com',
+        passwordHash: 'hashed',
+        role: 'user',
+        createdAt: fixedNow,
+      });
+
+      await expect(
+        repo.create({
+          name: 'Second',
+          email: 'UNIQUE-INDEX@example.com',
+          passwordHash: 'hashed',
+          role: 'user',
+          createdAt: fixedNow,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: ERROR_CODES.EMAIL_ALREADY_REGISTERED,
+      });
     });
 
     it('should return 400 VALIDATION_ERROR for invalid fields or NoSQL operator objects', async () => {
@@ -169,6 +195,26 @@ describe('Auth HTTP endpoints integration (real MongoDB)', () => {
   });
 
   describe('Auth rate limiting', () => {
+    it('should mount default auth rate limit when no override is supplied', async () => {
+      const clock = new FixedClock(fixedNow);
+      const userRepo = new MongoUserRepository();
+      const hasher = new BcryptPasswordHasher(4);
+      const tokenService = new JwtTokenService({ secret, expiresIn: '1d' }, clock);
+      const authService = new AuthService(userRepo, hasher, tokenService, clock);
+      const app = createApp({
+        env: { NODE_ENV: 'test', CORS_ORIGIN: 'http://localhost:5173' },
+        clock,
+        authService,
+      });
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'a@b.com', password: 'Password1' });
+
+      expect(res.status).toBe(401);
+      expect(res.headers['ratelimit-limit']).toBeDefined();
+    });
+
     it('should return 429 RATE_LIMIT_EXCEEDED in standard error format when auth limit is exceeded', async () => {
       const app = buildAuthTestApp(2);
 

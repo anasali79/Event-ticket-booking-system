@@ -79,11 +79,17 @@ describe('JwtTokenService', () => {
   it('should reject a token with malformed payload claims and invalid expiresIn config', () => {
     const clock = new FixedClock(baseTime);
     const service = new JwtTokenService({ secret, expiresIn: '30m' }, clock);
+    const numericSecondsService = new JwtTokenService({ secret, expiresIn: '60' }, clock);
     const badClaimsToken = jwt.sign({ sub: 123, role: 'superadmin' }, secret);
 
+    const numericToken = numericSecondsService.sign({ sub: 'u2', role: 'user' });
+    expect(numericSecondsService.verify(numericToken)).toEqual({ sub: 'u2', role: 'user' });
     expect(() => service.verify(badClaimsToken)).toThrow(UnauthorizedError);
     expect(() => new JwtTokenService({ secret, expiresIn: 'invalid' }, clock)).toThrow(
       /JWT_EXPIRES_IN|duration/i,
+    );
+    expect(() => new JwtTokenService({ secret, expiresIn: '0s' }, clock)).toThrow(
+      /JWT_EXPIRES_IN|positive/i,
     );
   });
 });
