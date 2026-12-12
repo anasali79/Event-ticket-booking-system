@@ -47,4 +47,10 @@ describe('Database connection integration (real MongoDB)', () => {
     // Assert
     expect(countInNextTest).toBe(0);
   });
+
+  it('should be idempotent when connectDatabase is called while already connected', async () => {
+    // Act & Assert
+    await expect(setupTestDatabase()).resolves.toBeUndefined();
+    expect(mongoose.connection.readyState).toBe(1);
+  });
 });
