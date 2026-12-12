@@ -3,7 +3,7 @@ import { ERROR_CODES } from '../../common/constants';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
 import { calculateTotalPrice } from '../../common/money';
 import { assertValidObjectId } from '../../common/validation';
-import type { EventRepository } from '../events/event.repository';
+import type { EventEntity, EventRepository, ReserveSeatsResult } from '../events/event.repository';
 import type { BookingEntity, BookingRepository } from './booking.repository';
 
 function assertValidTicketCount(tickets: number): void {
@@ -17,6 +17,22 @@ function assertValidTicketCount(tickets: number): void {
       'Ticket count must be a whole number of at least 1',
       ERROR_CODES.INVALID_TICKET_COUNT,
     );
+  }
+}
+
+function unwrapReservedEvent(reservation: ReserveSeatsResult): EventEntity {
+  switch (reservation.status) {
+    case 'reserved':
+      return reservation.event;
+    case 'not_found':
+      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
+    case 'already_started':
+      throw new ConflictError(
+        'Cannot book tickets for an event that has already started',
+        ERROR_CODES.EVENT_ALREADY_STARTED,
+      );
+    case 'insufficient_seats':
+      throw new ConflictError('Not enough seats available', ERROR_CODES.INSUFFICIENT_SEATS);
   }
 }
 
@@ -48,21 +64,7 @@ export class BookingService {
 
     const now = this.clock.now();
     const reservation = await this.eventRepository.reserveSeats(eventId, tickets, now);
-
-    if (reservation.status === 'not_found') {
-      throw new NotFoundError('Event not found', ERROR_CODES.EVENT_NOT_FOUND);
-    }
-    if (reservation.status === 'already_started') {
-      throw new ConflictError(
-        'Cannot book tickets for an event that has already started',
-        ERROR_CODES.EVENT_ALREADY_STARTED,
-      );
-    }
-    if (reservation.status === 'insufficient_seats') {
-      throw new ConflictError('Not enough seats available', ERROR_CODES.INSUFFICIENT_SEATS);
-    }
-
-    const { event } = reservation;
+    const event = unwrapReservedEvent(reservation);
     const totalPrice = calculateTotalPrice(event.ticketPrice, tickets);
 
     try {

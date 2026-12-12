@@ -6,6 +6,7 @@ import type {
   EventEntity,
   EventRepository,
   EventSearchCriteria,
+  ReserveSeatsResult,
   UpdateEventRecord,
 } from '../../src/modules/events/event.repository';
 import { escapeRegExp } from '../../src/modules/events/eventSearchFilter';
@@ -184,16 +185,7 @@ export class FakeEventRepository implements EventRepository {
     return { status: 'updated', event: cloneEvent(updated) };
   }
 
-  public async reserveSeats(
-    id: string,
-    tickets: number,
-    now: Date,
-  ): Promise<
-    | { status: 'reserved'; event: EventEntity }
-    | { status: 'not_found' }
-    | { status: 'already_started' }
-    | { status: 'insufficient_seats' }
-  > {
+  public async reserveSeats(id: string, tickets: number, now: Date): Promise<ReserveSeatsResult> {
     const index = this.events.findIndex((event) => event.id === id);
     if (index === -1) {
       return { status: 'not_found' };

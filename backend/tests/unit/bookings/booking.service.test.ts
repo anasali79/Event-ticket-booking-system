@@ -109,7 +109,16 @@ describe('BookingService (unit)', () => {
         updatedAt: baseNow,
       });
 
-      const badCounts: unknown[] = [0, -1, 1.5, '2', null, undefined, Number.NaN, Number.POSITIVE_INFINITY];
+      const badCounts: unknown[] = [
+        0,
+        -1,
+        1.5,
+        '2',
+        null,
+        undefined,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+      ];
       for (const tickets of badCounts) {
         await expect(service.book(userId, event.id, tickets as number)).rejects.toThrow(
           ValidationError,

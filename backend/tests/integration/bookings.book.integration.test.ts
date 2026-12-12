@@ -10,11 +10,7 @@ import { BookingService } from '../../src/modules/bookings/booking.service';
 import { EventModel } from '../../src/modules/events/event.model';
 import { MongoEventRepository } from '../../src/modules/events/event.repository';
 import { EventService } from '../../src/modules/events/event.service';
-import {
-  clearTestDatabase,
-  setupTestDatabase,
-  teardownTestDatabase,
-} from '../helpers/db';
+import { clearTestDatabase, setupTestDatabase, teardownTestDatabase } from '../helpers/db';
 
 describe('POST /api/events/:id/book integration (real MongoDB)', () => {
   const fixedNow = new Date('2026-12-20T12:00:00.000Z');
@@ -295,7 +291,11 @@ describe('POST /api/events/:id/book integration (real MongoDB)', () => {
 
   it('should handle 10 parallel bookings of 1 ticket on 5 seats atomically (5 succeed 201, 5 get 409, seats === 0)', async () => {
     const { app, userToken, eventRepo } = buildBookTestApp();
-    const { id } = await seedEvent({ eventCode: 'RACE-BOOK-5', seatsAvailable: 5, ticketPrice: 100 });
+    const { id } = await seedEvent({
+      eventCode: 'RACE-BOOK-5',
+      seatsAvailable: 5,
+      ticketPrice: 100,
+    });
 
     const responses = await Promise.all(
       Array.from({ length: 10 }, () =>

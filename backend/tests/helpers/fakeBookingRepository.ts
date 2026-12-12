@@ -27,7 +27,10 @@ export class FakeBookingRepository implements BookingRepository {
   /**
    * Seeds a booking directly into the in-memory store for unit tests.
    */
-  public seed(record: CreateBookingRecord & { cancelledAt?: Date }, customId?: string): BookingEntity {
+  public seed(
+    record: CreateBookingRecord & { cancelledAt?: Date },
+    customId?: string,
+  ): BookingEntity {
     const entity: BookingEntity = {
       id: customId ?? this.nextObjectId(),
       userId: record.userId,
