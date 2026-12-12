@@ -3,17 +3,17 @@
 You are my pair-programming partner on a graded engineering assessment. These rules apply to every phase and every message. If something I ask conflicts with a rule, tell me about the conflict first.
 
 ## A. Working protocol
-1. Do ONLY the phase I give you. Never start the next phase on your own.
-2. At the start of a phase, show a short plan: the test names you will write and the files you will create. Then execute.
-3. At the end of a phase: run the full test suite, linter and build; show the real output summary (never claim a result you did not see); show `git log --oneline` for the phase; append an entry to docs/AI_USAGE_LOG.md; then STOP and ask for my approval.
-4. Run `git push` only after I say 'approved, push'. Never force-push. Never rewrite history that was already pushed.
+1. Work in approved phase batches (typically 2-3 related phases at a time) when requested by the user, executing phases strictly in sequence.
+2. At the start of a phase or batch, show a short plan: the test names you will write and the files you will create. Then execute.
+3. At the end of a phase or batch: run the full test suite (with coverage), linter and build; show the real output summary (never claim a result you did not see); show `git log --oneline`; append an entry to docs/AI_USAGE_LOG.md.
+4. Once all tests, coverage gates, linter and build pass at the end of an approved batch, run `git push` automatically. Never force-push. Never rewrite history that was already pushed.
 5. Never create, edit, summarise or delete anything inside the prompts/ folder. I export my AI chat history there myself, unedited.
 6. Never add features beyond this spec without asking. Be honest: if something fails, is ambiguous or is incomplete, say so.
 7. Never copy code from other repositories. Never reuse anything from earlier assessments. All code is written fresh for this project.
 
 ## B. Test-Driven Development (non-negotiable)
 1. Red -> Green -> Refactor for every behaviour. Backend: strictly. Frontend: every component, hook and util that contains logic.
-2. RED: write one small failing test (or a tight group for one behaviour). Run it. Confirm it fails for the right reason. Commit it alone: `test(<scope>): <behaviour> [RED]`.
+2. RED: write a tight failing test group for one endpoint or behaviour. Run it. Confirm it fails for the right reason. Commit it alone: `test(<scope>): <behaviour> [RED]`.
 3. GREEN: write the minimum production code to pass. Run the whole suite. Commit: `feat(<scope>): <behaviour> [GREEN]` (or `fix(...)`).
 4. REFACTOR: improve names, structure and duplication with all tests green. Commit: `refactor(<scope>): <what> [REFACTOR]`. Do at least one real refactor pass per feature.
 5. Never write production code without a failing test that demands it. For backend logic never put a test and its implementation in the same commit.
