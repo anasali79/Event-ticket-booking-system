@@ -52,4 +52,37 @@ describe('createApp', () => {
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('ROUTE_NOT_FOUND');
   });
+
+  it('should mount morgan request logger in non-test environments and skip it when NODE_ENV is test', async () => {
+    const writeSpy = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    try {
+      const testApp = createApp(baseDeps);
+      await request(testApp).get('/api/health');
+      const testLogs = writeSpy.mock.calls.map(([chunk]) => String(chunk)).join('');
+      expect(testLogs).not.toContain('GET /api/health');
+
+      writeSpy.mockClear();
+      const devApp = createApp({
+        ...baseDeps,
+        env: { NODE_ENV: 'development', CORS_ORIGIN: 'http://localhost:5173' },
+      });
+      await request(devApp).get('/api/health');
+      const devLogs = writeSpy.mock.calls.map(([chunk]) => String(chunk)).join('');
+      expect(devLogs).toContain('GET /api/health');
+      expect(devLogs).toContain('200');
+
+      writeSpy.mockClear();
+      const prodApp = createApp({
+        ...baseDeps,
+        env: { NODE_ENV: 'production', CORS_ORIGIN: 'http://localhost:5173' },
+      });
+      await request(prodApp).get('/api/health');
+      const prodLogs = writeSpy.mock.calls.map(([chunk]) => String(chunk)).join('');
+      expect(prodLogs).toContain('GET /api/health');
+      expect(prodLogs).toContain('200');
+    } finally {
+      writeSpy.mockRestore();
+    }
+  });
 });

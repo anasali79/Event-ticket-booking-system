@@ -1,11 +1,17 @@
 import express from 'express';
 import request from 'supertest';
 import { z } from 'zod';
+import { ERROR_CODES } from '../../../src/common/constants';
 import { ConflictError } from '../../../src/common/errors';
 import { createErrorHandler, notFoundHandler } from '../../../src/middleware/errorHandler';
 
 function buildTestApp(isProduction: boolean): express.Express {
   const app = express();
+  app.use(express.json({ limit: '100b' }));
+
+  app.post('/echo', (req, res) => {
+    res.status(200).json({ data: req.body });
+  });
 
   app.get('/app-error', (_req, _res, next) => {
     next(new ConflictError('Duplicate code', 'DUPLICATE_EVENT_CODE', { eventCode: 'EVT-1' }));
@@ -18,6 +24,14 @@ function buildTestApp(isProduction: boolean): express.Express {
     } catch (err) {
       next(err);
     }
+  });
+
+  app.get('/payload-too-large-err', (_req, _res, next) => {
+    const err = Object.assign(new Error('request entity too large'), {
+      type: 'entity.too.large',
+      status: 413,
+    });
+    next(err);
   });
 
   app.get('/unknown-error', (_req, _res, next) => {
@@ -93,6 +107,28 @@ describe('errorHandler and notFoundHandler', () => {
     expect(response.status).toBe(500);
     expect(response.body.error.code).toBe('INTERNAL_ERROR');
     expect(response.body.error.details).toBeDefined();
+  });
+
+  it('should map body-parser 413 entity.too.large errors to 413 PAYLOAD_TOO_LARGE', async () => {
+    // Arrange
+    const app = buildTestApp(true);
+
+    // Act
+    const middlewareRes = await request(app).get('/payload-too-large-err');
+    const oversizedBodyRes = await request(app)
+      .post('/echo')
+      .send({ payload: 'x'.repeat(250) });
+
+    // Assert
+    for (const response of [middlewareRes, oversizedBodyRes]) {
+      expect(response.status).toBe(413);
+      expect(response.body).toEqual({
+        error: {
+          code: ERROR_CODES.PAYLOAD_TOO_LARGE,
+          message: expect.any(String),
+        },
+      });
+    }
   });
 
   it('should return 404 ROUTE_NOT_FOUND for unknown routes', async () => {
