@@ -3,6 +3,7 @@ import { createApp } from '../../src/app';
 import { FixedClock } from '../../src/common/clock';
 import { ERROR_CODES } from '../../src/common/constants';
 import { JwtTokenService } from '../../src/modules/auth/tokenService';
+import { MongoBookingRepository } from '../../src/modules/bookings/booking.repository';
 import { EventModel } from '../../src/modules/events/event.model';
 import { MongoEventRepository } from '../../src/modules/events/event.repository';
 import { EventService } from '../../src/modules/events/event.service';
@@ -24,7 +25,8 @@ describe('GET /api/events/search integration (real MongoDB)', () => {
     const clock = new FixedClock(fixedNow);
     const tokenService = new JwtTokenService({ secret, expiresIn: '1d' }, clock);
     const eventRepo = new MongoEventRepository();
-    const eventService = new EventService(eventRepo, clock);
+    const bookingRepo = new MongoBookingRepository();
+    const eventService = new EventService(eventRepo, clock, bookingRepo);
 
     const app = createApp({
       env: {

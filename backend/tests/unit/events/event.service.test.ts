@@ -3,6 +3,7 @@ import { DOMAIN_LIMITS, ERROR_CODES } from '../../../src/common/constants';
 import { ConflictError, NotFoundError, ValidationError } from '../../../src/common/errors';
 import { EventService } from '../../../src/modules/events/event.service';
 import type { UpdateEventInput } from '../../../src/modules/events/event.validators';
+import { FakeBookingRepository } from '../../helpers/fakeBookingRepository';
 import { FakeEventRepository } from '../../helpers/fakeEventRepository';
 
 describe('EventService (unit)', () => {
@@ -13,12 +14,14 @@ describe('EventService (unit)', () => {
   function createSut(): {
     service: EventService;
     repo: FakeEventRepository;
+    bookingRepo: FakeBookingRepository;
     clock: FixedClock;
   } {
     const repo = new FakeEventRepository();
+    const bookingRepo = new FakeBookingRepository();
     const clock = new FixedClock(baseNow);
-    const service = new EventService(repo, clock);
-    return { service, repo, clock };
+    const service = new EventService(repo, clock, bookingRepo);
+    return { service, repo, bookingRepo, clock };
   }
 
   describe('createEvent', () => {
@@ -392,6 +395,72 @@ describe('EventService (unit)', () => {
         statusCode: 404,
         code: ERROR_CODES.EVENT_NOT_FOUND,
       });
+    });
+
+    it('should reject deleting an event when any booking exists (confirmed or cancelled) with 409 EVENT_HAS_BOOKINGS', async () => {
+      const { service, repo, bookingRepo } = createSut();
+      const confirmedEvent = await service.createEvent({
+        eventCode: 'HAS-BOOK-1',
+        name: 'Booked Event',
+        venue: 'Hall',
+        category: 'concert',
+        dateTime: futureDate,
+        ticketPrice: 100,
+        seatsAvailable: 10,
+      });
+      const cancelledEvent = await service.createEvent({
+        eventCode: 'HAS-BOOK-2',
+        name: 'Cancelled Booking Event',
+        venue: 'Hall',
+        category: 'theatre',
+        dateTime: futureDate,
+        ticketPrice: 100,
+        seatsAvailable: 10,
+      });
+      const freeToDelete = await service.createEvent({
+        eventCode: 'NO-BOOK-3',
+        name: 'Unbooked Event',
+        venue: 'Hall',
+        category: 'other',
+        dateTime: futureDate,
+        ticketPrice: 100,
+        seatsAvailable: 10,
+      });
+
+      bookingRepo.seed({
+        userId: '507f1f77bcf86cd799439099',
+        eventId: confirmedEvent.id,
+        tickets: 2,
+        pricePerTicket: 100,
+        totalPrice: 200,
+        bookedAt: baseNow,
+        status: 'confirmed',
+      });
+      bookingRepo.seed({
+        userId: '507f1f77bcf86cd799439099',
+        eventId: cancelledEvent.id,
+        tickets: 1,
+        pricePerTicket: 100,
+        totalPrice: 100,
+        bookedAt: baseNow,
+        status: 'cancelled',
+        cancelledAt: baseNow,
+      });
+
+      await expect(service.deleteEvent(confirmedEvent.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: ERROR_CODES.EVENT_HAS_BOOKINGS,
+      });
+      await expect(service.deleteEvent(cancelledEvent.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: ERROR_CODES.EVENT_HAS_BOOKINGS,
+      });
+
+      expect(await repo.findById(confirmedEvent.id)).not.toBeNull();
+      expect(await repo.findById(cancelledEvent.id)).not.toBeNull();
+
+      await service.deleteEvent(freeToDelete.id);
+      expect(await repo.findById(freeToDelete.id)).toBeNull();
     });
   });
 

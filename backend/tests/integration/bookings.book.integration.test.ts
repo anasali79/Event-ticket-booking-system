@@ -36,7 +36,7 @@ describe('POST /api/events/:id/book integration (real MongoDB)', () => {
     const tokenService = new JwtTokenService({ secret, expiresIn: '1d' }, clock);
     const eventRepo = new MongoEventRepository();
     const bookingRepo = new MongoBookingRepository();
-    const eventService = new EventService(eventRepo, clock);
+    const eventService = new EventService(eventRepo, clock, bookingRepo);
     const bookingService = new BookingService(bookingRepo, eventRepo, clock);
 
     const app = createApp({
@@ -317,5 +317,24 @@ describe('POST /api/events/:id/book integration (real MongoDB)', () => {
 
     expect((await eventRepo.findById(id))?.seatsAvailable).toBe(0);
     expect(await BookingModel.countDocuments({ eventId: id })).toBe(5);
+  });
+
+  it('should return 409 EVENT_HAS_BOOKINGS when admin calls DELETE /api/events/:id on an event with bookings', async () => {
+    const { app, userToken, adminToken, eventRepo } = buildBookTestApp();
+    const { id } = await seedEvent({ eventCode: 'DEL-GUARD-01', seatsAvailable: 10 });
+
+    const bookRes = await request(app)
+      .post(`/api/events/${id}/book`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 2 });
+    expect(bookRes.status).toBe(201);
+
+    const deleteRes = await request(app)
+      .delete(`/api/events/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(deleteRes.status).toBe(409);
+    expect(deleteRes.body.error.code).toBe(ERROR_CODES.EVENT_HAS_BOOKINGS);
+    expect(await eventRepo.findById(id)).not.toBeNull();
   });
 });
