@@ -13,7 +13,7 @@
     "test:cov": "jest --runInBand --coverage",
     "lint": "eslint src tests",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
-    "seed:admin": "node -e \"console.log('seed:admin will be implemented in Phase 2')\""
+    "seed:admin": "tsx src/scripts/seed-admin.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
