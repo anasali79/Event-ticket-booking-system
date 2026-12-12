@@ -19,3 +19,12 @@ This log records AI assistance phase by phase for transparency and reflection.
 - **What AI generated**: Installed `nutlope/hallmark` globally as requested, initialized the Git repository and `origin` remote, created `.agents/rules/project-rules.md`, monorepo skeleton folders (`backend/`, `frontend/`, `docs/`, `docs/screenshots/`, `prompts/.gitkeep`), `.gitignore`, `.editorconfig`, `docker-compose.yml`, `README.md` skeleton, and `docs/AI_USAGE_LOG.md`.
 - **What I reviewed or changed**: Flagged the rule conflict between `nutlope/hallmark` / animated UI and `design-kit` (`design-rules.md` + `DESIGN_BRIEF.md`) before moving forward, and left `design-kit/` uncommitted pending user decision.
 - **What I learned**: Checking rule conflicts early prevents rework in later frontend phases; explicit git staging keeps untracked design-kit files separate until approved.
+
+
+## Phase 1 — Backend Foundation
+
+- **Phase**: Phase 1 — Backend foundation
+- **Date**: 2026-12-12
+- **What AI generated**: Backend tooling (`package.json`, `tsconfig.json`, `jest.config.cjs`, `eslint.config.mjs`, `.prettierrc`, `.env.example`), unit/integration tests and implementations for `env`, `errors`, `constants`, `clock`, `errorHandler`, `asyncHandler`, `app`, `database`, and `server.ts`.
+- **What I reviewed or changed**: Configured MongoDB Atlas connection strings in `backend/.env`; reviewed the Supertest CORS test catch (`origin` string vs array), diagnosed the Windows Node.js `c-ares` `querySrv ECONNREFUSED` issue (`127.0.0.1` loopback DNS fallback for `mongodb+srv://`), and addressed the initial 73.52% branch coverage gap until all suites reached 100%.
+- **What I learned**: Passing a single string to `cors({ origin })` echoes it unconditionally instead of allow-list filtering; Node.js `c-ares` on Windows can fail `mongodb+srv://` lookups unless non-loopback DNS servers are present; coverage gates catch unreachable branches early.
