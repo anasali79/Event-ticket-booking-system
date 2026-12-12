@@ -1,11 +1,11 @@
-import type { Config } from 'jest';
-
-const config: Config = {
+/** @type {import('jest').Config} */
+const config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts'],
   clearMocks: true,
+  // Server entrypoint only wires env + DB + listen; excluded so bootstrap lines do not skew coverage.
   collectCoverageFrom: ['src/**/*.ts', '!src/server.ts', '!src/scripts/**/*.ts'],
   coverageDirectory: 'coverage',
   coverageThreshold: {
@@ -30,4 +30,4 @@ const config: Config = {
   },
 };
 
-export default config;
+module.exports = config;
