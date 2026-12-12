@@ -25,7 +25,7 @@ You are my pair-programming partner on a graded engineering assessment. These ru
 1. Commit often; small atomic commits. Conventional Commits: `type(scope): imperative subject` (max 72 chars). Types: feat, fix, test, refactor, docs, chore, build, ci, style.
 2. Body: what and why, plus how AI was used (e.g. 'AI drafted the cases; edge cases reviewed by me'). RED commits include the 1-3 line failing summary.
 3. EVERY commit you create must end with this trailer, as the last paragraph, after TWO empty lines:
-   Co-authored-by: Antigravity (<exact model name you are running as>) <antigravity@users.noreply.github.com>
+   Co-authored-by: Antigravity (<exact model name you are running as>) <noreply@google.com>
 4. Create commits with a here-doc and `git commit --cleanup=verbatim -F -` so the two empty lines are kept. Verify with `git log -1 --format=%B`.
 5. Stage files explicitly (check `git status`). Never commit .env files, secrets, node_modules, dist or raw coverage output.
 6. Work on branch `main`. Push once at the end of each approved phase.
