@@ -59,6 +59,15 @@ export type AddSeatsResult =
   | { status: 'max_seats_exceeded' };
 
 /**
+ * Outcome of an atomic conditional seat-reservation operation for ticket booking.
+ */
+export type ReserveSeatsResult =
+  | { status: 'reserved'; event: EventEntity }
+  | { status: 'not_found' }
+  | { status: 'already_started' }
+  | { status: 'insufficient_seats' };
+
+/**
  * Persistence contract for reading, creating, updating, deleting events, and updating seat inventory.
  */
 export interface EventRepository {
@@ -78,6 +87,10 @@ export interface EventRepository {
   deleteById(id: string): Promise<boolean>;
   /** Atomically increments `seatsAvailable` when total stays within `DOMAIN_LIMITS.MAX_SEATS`. */
   addSeats(id: string, seats: number, updatedAt: Date): Promise<AddSeatsResult>;
+  /** Atomically decrements `seatsAvailable` only when event has not started and enough seats remain. */
+  reserveSeats(id: string, tickets: number, now: Date): Promise<ReserveSeatsResult>;
+  /** Atomically returns seats to `seatsAvailable` during booking compensation or cancellation. */
+  releaseSeats(id: string, tickets: number, now: Date): Promise<EventEntity | null>;
 }
 
 /**
@@ -211,5 +224,48 @@ export class MongoEventRepository implements EventRepository {
 
     const exists = await EventModel.exists({ _id: id });
     return exists ? { status: 'max_seats_exceeded' } : { status: 'not_found' };
+  }
+
+  /** @inheritdoc */
+  public async reserveSeats(id: string, tickets: number, now: Date): Promise<ReserveSeatsResult> {
+    const doc = await EventModel.findOneAndUpdate(
+      {
+        _id: id,
+        seatsAvailable: { $gte: tickets },
+        dateTime: { $gt: now },
+      },
+      {
+        $inc: { seatsAvailable: -tickets },
+        $set: { updatedAt: now },
+      },
+      { new: true },
+    ).exec();
+
+    if (doc) {
+      return { status: 'reserved', event: toEventEntity(doc) };
+    }
+
+    const existing = await EventModel.findById(id).select('dateTime').exec();
+    if (!existing) {
+      return { status: 'not_found' };
+    }
+    if (existing.dateTime.getTime() <= now.getTime()) {
+      return { status: 'already_started' };
+    }
+    return { status: 'insufficient_seats' };
+  }
+
+  /** @inheritdoc */
+  public async releaseSeats(id: string, tickets: number, now: Date): Promise<EventEntity | null> {
+    const doc = await EventModel.findOneAndUpdate(
+      { _id: id },
+      {
+        $inc: { seatsAvailable: tickets },
+        $set: { updatedAt: now },
+      },
+      { new: true },
+    ).exec();
+
+    return doc ? toEventEntity(doc) : null;
   }
 }
