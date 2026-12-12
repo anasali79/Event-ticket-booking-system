@@ -1,7 +1,7 @@
 import type { Clock } from '../../common/clock';
 import { ERROR_CODES } from '../../common/constants';
 import { ConflictError, UnauthorizedError } from '../../common/errors';
-import type { PublicUser, UserEntity, UserRepository } from '../users/user.repository';
+import { toPublicUser, type PublicUser, type UserRepository } from '../users/user.repository';
 import type { PasswordHasher } from './passwordHasher';
 import type { TokenService } from './tokenService';
 import type { LoginInput, RegisterInput } from './validators';
@@ -12,16 +12,6 @@ import type { LoginInput, RegisterInput } from './validators';
 export interface AuthResult {
   user: PublicUser;
   token: string;
-}
-
-function toPublicUser(user: UserEntity): PublicUser {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    createdAt: user.createdAt,
-  };
 }
 
 /**

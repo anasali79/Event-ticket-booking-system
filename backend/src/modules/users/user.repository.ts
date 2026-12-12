@@ -20,6 +20,22 @@ export interface UserEntity {
 export type PublicUser = Omit<UserEntity, 'passwordHash'>;
 
 /**
+ * Strips sensitive credential fields from a UserEntity before returning it to callers.
+ *
+ * @param user - Full user entity from repository.
+ * @returns PublicUser projection without passwordHash.
+ */
+export function toPublicUser(user: UserEntity): PublicUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
+}
+
+/**
  * Input payload required to persist a new user record.
  */
 export interface CreateUserRecord {

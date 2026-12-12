@@ -13,16 +13,13 @@ import type {} from '../types/express';
 export function authenticate(tokenService: TokenService): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const header = req.headers.authorization;
-    if (!header || !header.startsWith('Bearer ')) {
+    const match = header ? /^Bearer\s+(\S+)$/.exec(header.trim()) : null;
+    if (!match) {
       next(new UnauthorizedError('Authentication required', ERROR_CODES.UNAUTHORIZED));
       return;
     }
 
-    const token = header.slice('Bearer '.length).trim();
-    if (!token) {
-      next(new UnauthorizedError('Authentication required', ERROR_CODES.UNAUTHORIZED));
-      return;
-    }
+    const token = match[1];
 
     try {
       const payload = tokenService.verify(token);

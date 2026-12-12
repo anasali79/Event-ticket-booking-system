@@ -1,5 +1,5 @@
 import type { Clock } from '../../common/clock';
-import type { PublicUser, UserEntity, UserRepository } from '../users/user.repository';
+import { toPublicUser, type PublicUser, type UserRepository } from '../users/user.repository';
 import type { PasswordHasher } from './passwordHasher';
 import { registerSchema } from './validators';
 
@@ -23,16 +23,6 @@ export interface SeedAdminResult {
   user: PublicUser;
 }
 
-function toPublicUser(user: UserEntity): PublicUser {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    createdAt: user.createdAt,
-  };
-}
-
 /**
  * Creates an admin account if no user exists with the configured email; otherwise returns the existing record.
  * Validates `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` against the same rules as user registration.
@@ -50,10 +40,7 @@ export async function seedAdmin(params: SeedAdminParams): Promise<SeedAdminResul
 
   if (!parsed.success) {
     const details = parsed.error.issues
-      .map((issue) => {
-        const key = issue.path[0] ? `ADMIN_${String(issue.path[0]).toUpperCase()}` : 'ADMIN';
-        return `${key}: ${issue.message}`;
-      })
+      .map((issue) => `ADMIN_${String(issue.path[0]).toUpperCase()}: ${issue.message}`)
       .join('; ');
     throw new Error(`Invalid admin seed configuration: ${details}`);
   }
