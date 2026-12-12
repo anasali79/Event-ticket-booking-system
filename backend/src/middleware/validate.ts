@@ -1,6 +1,22 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { ZodTypeAny } from 'zod';
 
+function createValidator(
+  schema: ZodTypeAny,
+  select: (req: Request) => unknown,
+  assign: (req: Request, data: unknown) => void,
+): RequestHandler {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(select(req));
+    if (!parsed.success) {
+      next(parsed.error);
+      return;
+    }
+    assign(req, parsed.data);
+    next();
+  };
+}
+
 /**
  * Validates `req.body` against a Zod schema, replacing `req.body` with the parsed value
  * or forwarding validation failures to the central error handler.
@@ -9,15 +25,13 @@ import type { ZodTypeAny } from 'zod';
  * @returns Express middleware function.
  */
 export function validateBody(schema: ZodTypeAny): RequestHandler {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) {
-      next(parsed.error);
-      return;
-    }
-    req.body = parsed.data;
-    next();
-  };
+  return createValidator(
+    schema,
+    (req) => req.body,
+    (req, data) => {
+      req.body = data;
+    },
+  );
 }
 
 /**
@@ -28,13 +42,11 @@ export function validateBody(schema: ZodTypeAny): RequestHandler {
  * @returns Express middleware function.
  */
 export function validateQuery(schema: ZodTypeAny): RequestHandler {
-  return (req: Request, _res: Response, next: NextFunction): void => {
-    const parsed = schema.safeParse(req.query);
-    if (!parsed.success) {
-      next(parsed.error);
-      return;
-    }
-    req.validatedQuery = parsed.data;
-    next();
-  };
+  return createValidator(
+    schema,
+    (req) => req.query,
+    (req, data) => {
+      req.validatedQuery = data;
+    },
+  );
 }

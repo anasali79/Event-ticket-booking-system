@@ -6,11 +6,7 @@ import { validateBody, validateQuery } from '../../middleware/validate';
 import type { TokenService } from '../auth/tokenService';
 import { EventController } from './event.controller';
 import type { EventService } from './event.service';
-import {
-  createEventSchema,
-  eventSearchQuerySchema,
-  updateEventSchema,
-} from './event.validators';
+import { createEventSchema, eventSearchQuerySchema, updateEventSchema } from './event.validators';
 
 /**
  * Builds the `/api/events` router enforcing JWT authentication on all routes

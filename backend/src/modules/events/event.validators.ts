@@ -175,38 +175,28 @@ function parseSearchDate(value: string, boundary: 'start' | 'end'): Date | null 
   return isoResult.success ? new Date(isoResult.data) : null;
 }
 
-function optionalSearchDateSchema(
+function parseNonNegativePrice(value: string): number | null {
+  const parsed = Number(value);
+  if (!NUMERIC_PRICE_PATTERN.test(value) || !Number.isFinite(parsed) || parsed < 0) {
+    return null;
+  }
+  return parsed;
+}
+
+function optionalParsedQueryField<T>(
   fieldLabel: string,
-  boundary: 'start' | 'end',
-): z.ZodType<Date | undefined, z.ZodTypeDef, unknown> {
+  errorMessage: string,
+  parse: (value: string) => T | null,
+): z.ZodType<T | undefined, z.ZodTypeDef, unknown> {
   return optionalTrimmedQueryString(fieldLabel).transform((value, ctx) => {
     if (value === undefined) {
       return undefined;
     }
-    const parsed = parseSearchDate(value, boundary);
+    const parsed = parse(value);
     if (parsed === null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `${fieldLabel} must be a valid YYYY-MM-DD date or ISO-8601 datetime with timezone offset`,
-      });
-      return z.NEVER;
-    }
-    return parsed;
-  });
-}
-
-function optionalNonNegativePriceSchema(
-  fieldLabel: string,
-): z.ZodType<number | undefined, z.ZodTypeDef, unknown> {
-  return optionalTrimmedQueryString(fieldLabel).transform((value, ctx) => {
-    if (value === undefined) {
-      return undefined;
-    }
-    const parsed = Number(value);
-    if (!NUMERIC_PRICE_PATTERN.test(value) || !Number.isFinite(parsed) || parsed < 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `${fieldLabel} must be a finite non-negative number`,
+        message: errorMessage,
       });
       return z.NEVER;
     }
@@ -224,10 +214,26 @@ export const eventSearchQuerySchema = z
     name: optionalTrimmedQueryString('name'),
     venue: optionalTrimmedQueryString('venue'),
     category: optionalTrimmedQueryString('category').pipe(z.enum(EVENT_CATEGORIES).optional()),
-    startDate: optionalSearchDateSchema('startDate', 'start'),
-    endDate: optionalSearchDateSchema('endDate', 'end'),
-    minPrice: optionalNonNegativePriceSchema('minPrice'),
-    maxPrice: optionalNonNegativePriceSchema('maxPrice'),
+    startDate: optionalParsedQueryField(
+      'startDate',
+      'startDate must be a valid YYYY-MM-DD date or ISO-8601 datetime with timezone offset',
+      (value) => parseSearchDate(value, 'start'),
+    ),
+    endDate: optionalParsedQueryField(
+      'endDate',
+      'endDate must be a valid YYYY-MM-DD date or ISO-8601 datetime with timezone offset',
+      (value) => parseSearchDate(value, 'end'),
+    ),
+    minPrice: optionalParsedQueryField(
+      'minPrice',
+      'minPrice must be a finite non-negative number',
+      parseNonNegativePrice,
+    ),
+    maxPrice: optionalParsedQueryField(
+      'maxPrice',
+      'maxPrice must be a finite non-negative number',
+      parseNonNegativePrice,
+    ),
   })
   .superRefine((data, ctx) => {
     if (

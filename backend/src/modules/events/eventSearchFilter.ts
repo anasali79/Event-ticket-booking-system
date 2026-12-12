@@ -34,6 +34,11 @@ export function escapeRegExp(value: string): string {
   return value.replace(REGEXP_SPECIAL_CHARS, '\\$&');
 }
 
+function toCaseInsensitiveContains(value?: string): { $regex: string; $options: 'i' } | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? { $regex: escapeRegExp(trimmed), $options: 'i' } : undefined;
+}
+
 /**
  * Builds a pure Mongoose filter query for searching events.
  * Defaults to upcoming events (`dateTime > now`) only when neither `startDate` nor `endDate` is provided.
@@ -48,14 +53,14 @@ export function buildEventSearchFilter(
 ): FilterQuery<EventDocument> {
   const filter: FilterQuery<EventDocument> = {};
 
-  const trimmedName = criteria.name?.trim();
-  if (trimmedName) {
-    filter.name = { $regex: escapeRegExp(trimmedName), $options: 'i' };
+  const nameRegex = toCaseInsensitiveContains(criteria.name);
+  if (nameRegex) {
+    filter.name = nameRegex;
   }
 
-  const trimmedVenue = criteria.venue?.trim();
-  if (trimmedVenue) {
-    filter.venue = { $regex: escapeRegExp(trimmedVenue), $options: 'i' };
+  const venueRegex = toCaseInsensitiveContains(criteria.venue);
+  if (venueRegex) {
+    filter.venue = venueRegex;
   }
 
   if (criteria.category !== undefined) {
