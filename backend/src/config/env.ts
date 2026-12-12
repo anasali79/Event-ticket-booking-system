@@ -42,7 +42,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): EnvConfig 
   const result = envSchema.safeParse(rawEnv);
   if (!result.success) {
     const details = result.error.issues
-      .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
       .join('; ');
     throw new Error(`Invalid environment configuration: ${details}`);
   }
