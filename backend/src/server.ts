@@ -7,6 +7,8 @@ import { parseEnv } from './config/env';
 import { AuthService } from './modules/auth/auth.service';
 import { BcryptPasswordHasher } from './modules/auth/passwordHasher';
 import { JwtTokenService } from './modules/auth/tokenService';
+import { MongoBookingRepository } from './modules/bookings/booking.repository';
+import { BookingService } from './modules/bookings/booking.service';
 import { MongoEventRepository } from './modules/events/event.repository';
 import { EventService } from './modules/events/event.service';
 import { MongoUserRepository } from './modules/users/user.repository';
@@ -26,7 +28,9 @@ async function bootstrap(): Promise<void> {
   );
   const authService = new AuthService(userRepository, passwordHasher, tokenService, clock);
   const eventRepository = new MongoEventRepository();
+  const bookingRepository = new MongoBookingRepository();
   const eventService = new EventService(eventRepository, clock);
+  const bookingService = new BookingService(bookingRepository, eventRepository, clock);
 
   const app = createApp({
     env,
@@ -34,6 +38,7 @@ async function bootstrap(): Promise<void> {
     authService,
     tokenService,
     eventService,
+    bookingService,
   });
 
   const server = app.listen(env.PORT, () => {
