@@ -33,3 +33,25 @@ export function createEventBookingRouter(
 
   return router;
 }
+
+/**
+ * Builds the `/api/bookings` router requiring authentication for personal booking listing and cancellation.
+ *
+ * @param bookingService - Application service enforcing booking ownership and cancellation invariants.
+ * @param tokenService - JWT verifier injected into `authenticate`.
+ * @returns Configured Express router mounted under `/api/bookings`.
+ */
+export function createBookingsRouter(
+  bookingService: BookingService,
+  tokenService: TokenService,
+): Router {
+  const router = Router();
+  const controller = new BookingController(bookingService);
+
+  router.use(authenticate(tokenService));
+
+  router.get('/me', asyncHandler(controller.listMyBookings));
+  router.post('/:id/cancel', asyncHandler(controller.cancel));
+
+  return router;
+}

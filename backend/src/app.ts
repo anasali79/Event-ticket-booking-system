@@ -10,7 +10,10 @@ import type { AuthService } from './modules/auth/auth.service';
 import type { TokenService } from './modules/auth/tokenService';
 import { createEventsRouter } from './modules/events/event.routes';
 import type { EventService } from './modules/events/event.service';
-import { createEventBookingRouter } from './modules/bookings/booking.routes';
+import {
+  createBookingsRouter,
+  createEventBookingRouter,
+} from './modules/bookings/booking.routes';
 import type { BookingService } from './modules/bookings/booking.service';
 
 /**
@@ -64,6 +67,7 @@ export function createApp(deps: AppDeps): Express {
 
   if (deps.bookingService && deps.tokenService) {
     app.use('/api/events', createEventBookingRouter(deps.bookingService, deps.tokenService));
+    app.use('/api/bookings', createBookingsRouter(deps.bookingService, deps.tokenService));
   }
 
   app.use(notFoundHandler);
