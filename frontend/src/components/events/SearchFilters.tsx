@@ -55,58 +55,64 @@ interface FilterChipItem {
   removeLabel: string;
 }
 
+interface FilterChipDescriptor {
+  key: keyof FilterDraft;
+  formatLabel: (value: string) => string;
+  formatRemoveLabel: (value: string) => string;
+}
+
+const CHIP_DESCRIPTORS: readonly FilterChipDescriptor[] = [
+  {
+    key: 'name',
+    formatLabel: (value) => `Name: ${value}`,
+    formatRemoveLabel: (value) => `Remove filter: ${value}`,
+  },
+  {
+    key: 'venue',
+    formatLabel: (value) => `Venue: ${value}`,
+    formatRemoveLabel: (value) => `Remove filter: ${value}`,
+  },
+  {
+    key: 'category',
+    formatLabel: (value) => `Category: ${CATEGORY_LABELS[value as EventCategory]}`,
+    formatRemoveLabel: (value) => `Remove filter: ${CATEGORY_LABELS[value as EventCategory]}`,
+  },
+  {
+    key: 'startDate',
+    formatLabel: (value) => `From: ${value}`,
+    formatRemoveLabel: (value) => `Remove filter: from ${value}`,
+  },
+  {
+    key: 'endDate',
+    formatLabel: (value) => `To: ${value}`,
+    formatRemoveLabel: (value) => `Remove filter: to ${value}`,
+  },
+  {
+    key: 'minPrice',
+    formatLabel: (value) => `Min price: ₹${value}`,
+    formatRemoveLabel: (value) => `Remove filter: minimum ₹${value}`,
+  },
+  {
+    key: 'maxPrice',
+    formatLabel: (value) => `Max price: ₹${value}`,
+    formatRemoveLabel: (value) => `Remove filter: maximum ₹${value}`,
+  },
+];
+
 function buildActiveChips(filters: EventSearchParams): FilterChipItem[] {
   const cleaned = sanitizeEventFilters(filters);
   const chips: FilterChipItem[] = [];
 
-  if (cleaned.name) {
-    chips.push({
-      key: 'name',
-      label: `Name: ${cleaned.name}`,
-      removeLabel: `Remove filter: ${cleaned.name}`,
-    });
-  }
-  if (cleaned.venue) {
-    chips.push({
-      key: 'venue',
-      label: `Venue: ${cleaned.venue}`,
-      removeLabel: `Remove filter: ${cleaned.venue}`,
-    });
-  }
-  if (cleaned.category) {
-    chips.push({
-      key: 'category',
-      label: `Category: ${CATEGORY_LABELS[cleaned.category]}`,
-      removeLabel: `Remove filter: ${CATEGORY_LABELS[cleaned.category]}`,
-    });
-  }
-  if (cleaned.startDate) {
-    chips.push({
-      key: 'startDate',
-      label: `From: ${cleaned.startDate}`,
-      removeLabel: `Remove filter: from ${cleaned.startDate}`,
-    });
-  }
-  if (cleaned.endDate) {
-    chips.push({
-      key: 'endDate',
-      label: `To: ${cleaned.endDate}`,
-      removeLabel: `Remove filter: to ${cleaned.endDate}`,
-    });
-  }
-  if (cleaned.minPrice !== undefined) {
-    chips.push({
-      key: 'minPrice',
-      label: `Min price: ₹${cleaned.minPrice}`,
-      removeLabel: `Remove filter: minimum ₹${cleaned.minPrice}`,
-    });
-  }
-  if (cleaned.maxPrice !== undefined) {
-    chips.push({
-      key: 'maxPrice',
-      label: `Max price: ₹${cleaned.maxPrice}`,
-      removeLabel: `Remove filter: maximum ₹${cleaned.maxPrice}`,
-    });
+  for (const descriptor of CHIP_DESCRIPTORS) {
+    const rawValue = cleaned[descriptor.key];
+    if (rawValue !== undefined && rawValue !== '') {
+      const value = String(rawValue);
+      chips.push({
+        key: descriptor.key,
+        label: descriptor.formatLabel(value),
+        removeLabel: descriptor.formatRemoveLabel(value),
+      });
+    }
   }
 
   return chips;

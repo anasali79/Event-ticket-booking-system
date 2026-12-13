@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EventProgramme } from '../components/events/EventProgramme';
 import { SearchFilters } from '../components/events/SearchFilters';
@@ -7,7 +7,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { useEvents } from '../hooks/useEvents';
-import type { Event, EventSearchParams } from '../types/api';
+import type { EventSearchParams } from '../types/api';
 import { filtersToSearchParams, parseSearchParamsToFilters } from '../utils/eventFilters';
 
 export interface DashboardPageProps {
@@ -42,7 +42,6 @@ function EventsSkeletonGrid() {
 export function DashboardPage({ now }: DashboardPageProps) {
   const { isAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [, setSelectedEvent] = useState<Event | null>(null);
 
   const filters = useMemo(() => parseSearchParamsToFilters(searchParams), [searchParams]);
   const { events, isLoading, error, hasFilters, retry } = useEvents(filters);
@@ -110,7 +109,7 @@ export function DashboardPage({ now }: DashboardPageProps) {
           <p className="tabular-nums text-sm font-semibold text-muted" aria-live="polite">
             {resultCountText}
           </p>
-          <EventProgramme events={events} onBook={(event) => setSelectedEvent(event)} now={now} />
+          <EventProgramme events={events} onBook={() => {}} now={now} />
         </>
       )}
     </section>

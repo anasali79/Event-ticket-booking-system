@@ -221,4 +221,15 @@ describe('DashboardPage', () => {
       expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     });
   });
+
+  it('should block searchEventsApi and show inline validation alert when URL has invalid filter combinations', () => {
+    const searchSpy = vi.spyOn(eventsApi, 'searchEventsApi');
+    const listSpy = vi.spyOn(eventsApi, 'listEventsApi');
+
+    renderDashboard('/?minPrice=500&maxPrice=100', fixedNow);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/minimum price/i);
+    expect(searchSpy).not.toHaveBeenCalled();
+    expect(listSpy).not.toHaveBeenCalled();
+  });
 });
