@@ -87,3 +87,28 @@ This log records AI assistance phase by phase for transparency and reflection.
 - **What AI generated**: Security integration suite (`helmet`, strict CORS, 10kb `413 PAYLOAD_TOO_LARGE`, rate limiting, NoSQL operator rejection, prod 500 stack redaction), `morgan` logging disabled in `test`, `docs/API.md`, `scripts/generate-test-report.mjs`, and `docs/TEST_REPORT.md`.
 - **What I reviewed or changed**: Extracted shared `formatZodIssues`, segregated `BookingEventStore` per ISP, verified all 35 `backend/src` files hit 100.00% coverage across 29 suites (219 tests), and ran `npm run lint`, `npm run build`, and `npm run test:cov` directly before pushing.
 - **What I learned**: Generating `docs/TEST_REPORT.md` directly from Jest JSON output keeps reported coverage numbers verifiable and synchronized with the real test suite.
+
+
+## Phase 9A — Design Direction
+
+- **Phase**: Phase 9A — Design direction (`docs/DESIGN.md`)
+- **Date**: 2026-12-13
+- **What AI generated**: Delegated initial authoring via `frontend-coordinator` (`docs/DESIGN.md`) combining `docs/DESIGN_BRIEF.md` and `hallmark` skill Floor gates.
+- **What I reviewed or changed**: Selected Chalk Paper / Ticket Stock / Stub Wash / Carbon Ink / Peacock Teal palette with verified WCAG AA contrast ratios, self-hosted `Antonio` (`700`) + `IBM Plex Sans` (`400`, `600`) with INR `₹` support, printed-ticket perforation wireframes, and restrained `transform`/`opacity` motion rules.
+- **What I learned**: Locking named hex tokens, typography, and copy vocabulary in `docs/DESIGN.md` before writing components prevents generic template drift and passes automated `sloplint` checks cleanly.
+
+## Phase 9 — Frontend Foundation
+
+- **Phase**: Phase 9 — Vite, React, Tailwind tokens, utils, API client, UI kit, and layout
+- **Date**: 2026-12-13
+- **What AI generated**: Frontend Vite/Tailwind/Vitest setup, `types/api.ts`, `currency`/`datetime`/`storage` utils, `errors.ts`, Axios interceptors + endpoint wrappers, `AuthContext`, `ProtectedRoute`/`AdminRoute`, UI primitives (`Button`, `Input`, `Modal` focus trap, `Toast`, `Badge`, `Skeleton`, `EmptyState`), `Navbar`, `AppLayout`, and lazy router.
+- **What I reviewed or changed**: Added `@testing-library/dom` peer dependency for React Testing Library v16, scoped Axios 401 session-clear redirects to non-auth endpoints so login errors render inline, and removed the looping `skeleton-pulse` animation per `DESIGN_BRIEF.md`.
+- **What I learned**: Disabling `localStorage` throws in unit tests verifies session fallback paths, and keeping context stores separate from component files satisfies React Fast Refresh lint rules cleanly.
+
+## Phase 10 — Register & Login Pages
+
+- **Phase**: Phase 10 — `LoginPage` and `RegisterPage`
+- **Date**: 2026-12-13
+- **What AI generated**: Shared centred `AuthShell`, `LoginPage` and `RegisterPage` forms with live password checklist, show/hide toggle, inline 401/409 handling, and `vitest-axe` accessibility tests.
+- **What I reviewed or changed**: Moved `data-met` attributes directly onto checklist text nodes to match RTL queries cleanly, verified `{ name, email, password }` payload omits `role`, and confirmed zero `vitest-axe` violations and zero `sloplint` warnings across all 31 files.
+- **What I learned**: Placing `noValidate` on auth forms ensures custom accessible inline error messages and `aria-describedby` associations appear predictably across browsers.
