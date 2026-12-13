@@ -1,5 +1,5 @@
 import { Drama, Mic, Minus, Music, Plus, Ticket, Trophy } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { useAuth } from '../hooks/useAuth';
@@ -196,11 +196,47 @@ export function HomePage() {
 
   const [selectedCategory, setSelectedCategory] = useState<Exclude<EventCategory, 'other'>>('concert');
   const [sampleTickets, setSampleTickets] = useState(2);
-  const [activeMomentIndex, setActiveMomentIndex] = useState(0);
+  const [momentProgress, setMomentProgress] = useState(0);
   const [selectedPassId, setSelectedPassId] = useState<string>('free');
 
   const momentsSectionRef = useRef<HTMLElement | null>(null);
-  const lastScrollMomentRef = useRef(0);
+  const targetProgressRef = useRef(0);
+  const currentProgressRef = useRef(0);
+  const rafIdRef = useRef<number | null>(null);
+  const lastScrollTargetRef = useRef<number | null>(null);
+
+  const animateToProgress = useCallback((nextTarget: number) => {
+    const clamped = Math.min(Math.max(nextTarget, 0), BOOKING_MOMENTS.length - 1);
+    targetProgressRef.current = clamped;
+    if (rafIdRef.current !== null) {
+      return;
+    }
+
+    const tick = () => {
+      const target = targetProgressRef.current;
+      const current = currentProgressRef.current;
+      const diff = target - current;
+
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (reducedMotion || Math.abs(diff) < 0.005) {
+        currentProgressRef.current = target;
+        setMomentProgress(target);
+        rafIdRef.current = null;
+        return;
+      }
+
+      const next = current + diff * 0.22;
+      currentProgressRef.current = next;
+      setMomentProgress(next);
+      rafIdRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafIdRef.current = window.requestAnimationFrame(tick);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -213,27 +249,33 @@ export function HomePage() {
       if (scrollable <= 0) {
         return;
       }
-      const rawProgress = Math.min(Math.max(-rect.top / scrollable, 0), 0.999);
-      const bucket = Math.min(
-        BOOKING_MOMENTS.length - 1,
-        Math.floor(rawProgress * BOOKING_MOMENTS.length),
-      );
-      if (bucket !== lastScrollMomentRef.current) {
-        lastScrollMomentRef.current = bucket;
-        setActiveMomentIndex(bucket);
+      const maxStep = BOOKING_MOMENTS.length - 1;
+      const continuous = Math.min(Math.max((-rect.top / scrollable) * maxStep, 0), maxStep);
+      if (
+        lastScrollTargetRef.current === null ||
+        Math.abs(continuous - lastScrollTargetRef.current) > 0.002
+      ) {
+        lastScrollTargetRef.current = continuous;
+        animateToProgress(continuous);
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, [animateToProgress]);
 
+  const activeMomentIndex = Math.round(momentProgress);
   const activeShow =
     STAGE_SAMPLES.find((show) => show.category === selectedCategory) ?? STAGE_SAMPLES[0]!;
   const maxSelectable = Math.min(8, activeShow.seatsLeft);
   const clampedTickets = Math.min(Math.max(1, sampleTickets), maxSelectable);
   const sampleTotal = calculateTotalINR(activeShow.price, clampedTickets);
-  const activeMoment = BOOKING_MOMENTS[activeMomentIndex] ?? BOOKING_MOMENTS[0]!;
   const activePass = PASS_TIERS.find((tier) => tier.id === selectedPassId) ?? PASS_TIERS[0]!;
 
   return (
@@ -409,7 +451,7 @@ export function HomePage() {
         id="four-moments"
         ref={momentsSectionRef}
         aria-labelledby="four-moments-heading"
-        className="hum-band py-16 sm:py-24 lg:min-h-[250vh] lg:py-0"
+        className="hum-band py-16 sm:py-24 lg:min-h-[280vh] lg:py-0"
       >
         <div className="mx-auto max-w-container px-4 sm:px-8 lg:sticky lg:top-20 lg:py-14">
           <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
@@ -432,59 +474,90 @@ export function HomePage() {
           <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-6">
               <div className="hum-surface rounded-card border border-rule p-5 sm:p-6">
-                <div
-                  role="group"
-                  aria-label="Booking workflow steps"
-                  className="mb-5 flex flex-wrap gap-2"
-                >
-                  {BOOKING_MOMENTS.map((moment, index) => {
-                    const isActive = index === activeMomentIndex;
-                    return (
-                      <button
-                        key={moment.id}
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => setActiveMomentIndex(index)}
-                        className={[
-                          'inline-flex min-h-[44px] items-center rounded-control px-3.5 py-2 text-sm font-semibold',
-                          'motion-safe:transition-colors duration-micro ease-out motion-reduce:transition-none',
-                          'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px',
-                          isActive
-                            ? 'bg-ink text-paper'
-                            : 'bg-paper-2 text-ink hover:bg-stub',
-                        ].join(' ')}
-                      >
-                        {moment.tabLabel}
-                      </button>
-                    );
-                  })}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div role="group" aria-label="Booking workflow steps" className="flex flex-wrap gap-2">
+                    {BOOKING_MOMENTS.map((moment, index) => {
+                      const isActive = index === activeMomentIndex;
+                      return (
+                        <button
+                          key={moment.id}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => animateToProgress(index)}
+                          className={[
+                            'inline-flex min-h-[44px] items-center rounded-control px-3.5 py-2 text-sm font-semibold',
+                            'motion-safe:transition-colors duration-micro ease-out motion-reduce:transition-none',
+                            'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px',
+                            isActive
+                              ? 'bg-ink text-paper'
+                              : 'bg-paper-2 text-ink hover:bg-stub',
+                          ].join(' ')}
+                        >
+                          {moment.tabLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="tabular-nums text-xs font-semibold text-muted">
+                    Step {activeMomentIndex + 1} of {BOOKING_MOMENTS.length}
+                  </span>
                 </div>
 
                 <div
-                  key={activeMoment.id}
-                  className="animate-step-reveal flex min-h-[230px] flex-col justify-between rounded-ticket bg-paper-2 p-6"
+                  aria-hidden="true"
+                  className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-paper-2"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <Badge tone={activeMoment.tone}>{activeMoment.previewBadge}</Badge>
-                    <span className="tabular-nums text-xs font-semibold text-muted">
-                      Step {activeMomentIndex + 1} of {BOOKING_MOMENTS.length}
-                    </span>
+                  <div
+                    className="h-full w-full origin-left rounded-full bg-accent"
+                    style={{
+                      transform: `scaleX(${Math.max(0.08, momentProgress / (BOOKING_MOMENTS.length - 1))})`,
+                    }}
+                  />
+                </div>
+
+                <div className="rounded-ticket bg-paper-2 p-6">
+                  <div className="relative min-h-[168px] overflow-hidden">
+                    {BOOKING_MOMENTS.map((moment, index) => {
+                      const delta = index - momentProgress;
+                      const absDelta = Math.abs(delta);
+                      const isVisible = index === activeMomentIndex;
+                      const opacity = Math.max(0, Math.min(1, 1 - absDelta * 1.45));
+                      const offsetY = delta * 56;
+                      const scale = 1 - Math.min(0.04, absDelta * 0.03);
+
+                      return (
+                        <div
+                          key={moment.id}
+                          aria-hidden={!isVisible}
+                          className="pointer-events-none absolute inset-0 flex flex-col justify-between will-change-transform"
+                          style={{
+                            opacity,
+                            transform: `translate3d(0, ${offsetY}px, 0) scale(${scale})`,
+                          }}
+                        >
+                          <div>
+                            <Badge tone={moment.tone}>{moment.previewBadge}</Badge>
+                          </div>
+
+                          <p className="my-3 font-display text-2xl font-semibold leading-snug text-ink sm:text-3xl">
+                            {moment.previewLinePrefix}
+                            <mark className="hum-mark">{moment.previewHighlight}</mark>
+                            {moment.previewLineSuffix}
+                          </p>
+
+                          <span className="tabular-nums text-sm font-semibold text-ink-2">
+                            {moment.previewFooter}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
 
-                  <p className="my-6 font-display text-2xl font-semibold leading-snug text-ink sm:text-3xl">
-                    {activeMoment.previewLinePrefix}
-                    <mark className="hum-mark">{activeMoment.previewHighlight}</mark>
-                    {activeMoment.previewLineSuffix}
-                  </p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="tabular-nums text-sm font-semibold text-ink-2">
-                      {activeMoment.previewFooter}
-                    </span>
+                  <div className="mt-4 flex justify-end border-t border-dashed border-rule pt-3">
                     <button
                       type="button"
                       onClick={() =>
-                        setActiveMomentIndex((prev) => (prev + 1) % BOOKING_MOMENTS.length)
+                        animateToProgress((activeMomentIndex + 1) % BOOKING_MOMENTS.length)
                       }
                       className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-4 py-2 text-sm font-semibold text-paper transition-opacity duration-micro ease-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px"
                     >
@@ -496,25 +569,24 @@ export function HomePage() {
             </div>
 
             <div className="lg:col-span-5 lg:col-start-8">
-              <div className="relative min-h-[200px] overflow-hidden sm:min-h-[180px]">
+              <div className="relative min-h-[210px] overflow-hidden sm:min-h-[190px]">
                 {BOOKING_MOMENTS.map((moment, index) => {
-                  const isActive = index === activeMomentIndex;
-                  const positionClasses =
-                    index < activeMomentIndex
-                      ? '-translate-y-12 opacity-0 pointer-events-none'
-                      : index > activeMomentIndex
-                        ? 'translate-y-12 opacity-0 pointer-events-none'
-                        : 'translate-y-0 opacity-100';
+                  const delta = index - momentProgress;
+                  const absDelta = Math.abs(delta);
+                  const isVisible = index === activeMomentIndex;
+                  const opacity = Math.max(0, Math.min(1, 1 - absDelta * 1.35));
+                  const offsetY = delta * 88;
+                  const scale = 1 - Math.min(0.04, absDelta * 0.03);
 
                   return (
                     <div
                       key={moment.id}
-                      aria-hidden={!isActive}
-                      className={[
-                        'absolute inset-0 flex flex-col justify-center',
-                        'motion-safe:transition-[opacity,transform] duration-long ease-snap motion-reduce:transition-none',
-                        positionClasses,
-                      ].join(' ')}
+                      aria-hidden={!isVisible}
+                      className="pointer-events-none absolute inset-0 flex flex-col justify-center will-change-transform"
+                      style={{
+                        opacity,
+                        transform: `translate3d(0, ${offsetY}px, 0) scale(${scale})`,
+                      }}
                     >
                       <h3 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
                         {moment.title}

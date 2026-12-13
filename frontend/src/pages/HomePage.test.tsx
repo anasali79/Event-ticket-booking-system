@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -103,33 +103,36 @@ describe('HomePage', () => {
     expect(screen.getByText('Total for 1 ticket')).toBeInTheDocument();
   });
 
-  it('should switch four booking moments one at a time via tabs, scroll progression, and dark band tiers', async () => {
+  it('should switch four booking moments smoothly in both left card and right text via tabs, scroll progression, and dark band tiers', async () => {
     const user = userEvent.setup();
     const { container } = renderHomePage(false);
 
     expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
-    const firstSlide = screen.getByText('Search the programme').closest('[aria-hidden]');
-    const secondSlide = screen.getByText('Lock available seats').closest('[aria-hidden]');
-    expect(firstSlide).toHaveAttribute('aria-hidden', 'false');
-    expect(firstSlide).toHaveClass('translate-y-0', 'opacity-100');
-    expect(secondSlide).toHaveAttribute('aria-hidden', 'true');
-    expect(secondSlide).toHaveClass('translate-y-12', 'opacity-0');
+    const rightFirst = screen.getByText('Search the programme').closest('[aria-hidden]');
+    const rightSecond = screen.getByText('Lock available seats').closest('[aria-hidden]');
+    const leftFirst = screen.getByText('18 seats available').closest('[aria-hidden]');
+    const leftSecond = screen.getByText('₹4,998.00 locked').closest('[aria-hidden]');
 
-    // Simulate desktop scroll across Band 2 (#four-moments)
+    expect(rightFirst).toHaveAttribute('aria-hidden', 'false');
+    expect(leftFirst).toHaveAttribute('aria-hidden', 'false');
+    expect(rightSecond).toHaveAttribute('aria-hidden', 'true');
+    expect(leftSecond).toHaveAttribute('aria-hidden', 'true');
+
+    // Simulate desktop scroll across Band 2 (#four-moments) toward Step 2 (~1/3 of track)
     const section = container.querySelector('#four-moments') as HTMLElement;
     Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
     Object.defineProperty(section, 'offsetHeight', { value: 2000, configurable: true });
     section.getBoundingClientRect = () =>
       ({
-        top: -420,
-        bottom: 1580,
+        top: -400,
+        bottom: 1600,
         height: 2000,
         width: 1280,
         left: 0,
         right: 1280,
         x: 0,
-        y: -420,
+        y: -400,
         toJSON: () => ({}),
       }) as DOMRect;
 
@@ -137,15 +140,23 @@ describe('HomePage', () => {
       window.dispatchEvent(new Event('scroll'));
     });
 
-    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
-    expect(firstSlide).toHaveClass('-translate-y-12', 'opacity-0');
-    expect(secondSlide).toHaveClass('translate-y-0', 'opacity-100');
+    await waitFor(() => {
+      expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    });
+    expect(rightFirst).toHaveAttribute('aria-hidden', 'true');
+    expect(rightSecond).toHaveAttribute('aria-hidden', 'false');
+    expect(leftFirst).toHaveAttribute('aria-hidden', 'true');
+    expect(leftSecond).toHaveAttribute('aria-hidden', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
-    expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: 'Next moment' }));
-    expect(screen.getByText('Step 4 of 4')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Step 4 of 4')).toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: 'Live music' }));
     expect(screen.getByText('From ₹600 seats')).toBeInTheDocument();
