@@ -281,4 +281,58 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Only 9 left')).toBeInTheDocument();
     expect(bookButton).toHaveFocus();
   });
+
+  it('should refresh events and flip ticket card to Event started after 409 EVENT_ALREADY_STARTED', async () => {
+    const user = userEvent.setup();
+    const upcomingEvent = makeEvent({
+      id: 'evt-1',
+      name: 'Prateek Kuhad Silhouettes Tour',
+      dateTime: '2026-12-20T14:00:00.000Z',
+      seatsAvailable: 10,
+    });
+    const startedEvent = makeEvent({
+      id: 'evt-1',
+      name: 'Prateek Kuhad Silhouettes Tour',
+      dateTime: '2026-12-19T04:00:00.000Z',
+      seatsAvailable: 10,
+    });
+
+    const listSpy = vi
+      .spyOn(eventsApi, 'listEventsApi')
+      .mockResolvedValueOnce([upcomingEvent])
+      .mockResolvedValueOnce([startedEvent]);
+
+    vi.spyOn(eventsApi, 'bookEventApi').mockRejectedValueOnce(
+      new AxiosError('Conflict', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 409,
+        statusText: 'Conflict',
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+        data: {
+          error: {
+            code: 'EVENT_ALREADY_STARTED',
+            message: 'Cannot book tickets for an event that has already started',
+          },
+        },
+      }),
+    );
+
+    renderDashboard('/', fixedNow);
+
+    const bookBtn = await screen.findByRole('button', { name: 'Book tickets' });
+    await user.click(bookBtn);
+
+    const modalDialog = screen.getByRole('dialog', { name: 'Book tickets' });
+    await user.click(within(modalDialog).getByRole('button', { name: 'Book tickets' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'This event has already started and can no longer be booked.',
+      );
+    });
+    expect(listSpy).toHaveBeenCalledTimes(2);
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: /event started/i })).toBeDisabled();
+  });
 });

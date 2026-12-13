@@ -270,4 +270,43 @@ describe('BookTicketsModal', () => {
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('should clamp quantity automatically when refreshed event seatsAvailable drops below current input', async () => {
+    const user = userEvent.setup();
+    const initialEvent = makeEvent({ seatsAvailable: 6 });
+
+    const { rerender } = render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <BookTicketsModal
+            event={initialEvent}
+            onClose={vi.fn()}
+            onBooked={vi.fn()}
+            onRefresh={vi.fn()}
+          />
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+
+    const qtyInput = screen.getByLabelText(/number of tickets/i);
+    await user.clear(qtyInput);
+    await user.type(qtyInput, '5');
+    expect(qtyInput).toHaveValue('5');
+
+    rerender(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <BookTicketsModal
+            event={{ ...initialEvent, seatsAvailable: 2 }}
+            onClose={vi.fn()}
+            onBooked={vi.fn()}
+            onRefresh={vi.fn()}
+          />
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+
+    expect(qtyInput).toHaveValue('2');
+    expect(screen.getByText('2 seats left')).toBeInTheDocument();
+  });
 });
