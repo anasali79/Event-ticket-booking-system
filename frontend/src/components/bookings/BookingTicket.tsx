@@ -54,7 +54,7 @@ export function BookingTicket({
             </span>
           </div>
 
-          <h2 className="mt-2 font-display text-xl font-bold text-ink">{booking.event.name}</h2>
+          <h2 className="mt-2 font-display text-xl font-semibold text-ink">{booking.event.name}</h2>
 
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex gap-2">

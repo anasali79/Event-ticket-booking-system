@@ -16,7 +16,7 @@ function renderLogin(initialEntry: string | { pathname: string; state?: unknown 
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<div>Register Target</div>} />
-          <Route path="/" element={<div>Dashboard Target</div>} />
+          <Route path="/events" element={<div>Dashboard Target</div>} />
           <Route path="/my-bookings" element={<div>Bookings Target</div>} />
         </Routes>
       </MemoryRouter>

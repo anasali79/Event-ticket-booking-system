@@ -69,7 +69,7 @@ export function EventTicket({ event, onBook, now = new Date() }: EventTicketProp
             </span>
           </div>
 
-          <h3 className="mt-2 font-display text-xl font-bold text-ink">{event.name}</h3>
+          <h3 className="mt-2 font-display text-xl font-semibold text-ink">{event.name}</h3>
 
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex gap-2">

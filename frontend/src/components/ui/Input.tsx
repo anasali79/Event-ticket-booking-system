@@ -29,7 +29,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy || undefined}
           className={[
-            'min-h-[44px] w-full min-w-0 rounded-control border bg-stock px-3 py-2 text-base text-ink',
+            'min-h-[44px] w-full min-w-0 rounded-control border bg-stock px-3.5 py-2 text-base font-medium text-ink shadow-inset-input',
             'placeholder:text-muted transition-[border-color] duration-micro ease-out',
             error ? 'border-cancelled' : 'border-field-edge',
             rightAdornment ? 'pr-12' : '',

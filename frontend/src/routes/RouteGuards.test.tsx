@@ -25,13 +25,31 @@ function LoginProbe() {
 }
 
 describe('Route guards', () => {
-  it('should redirect unauthenticated users to /login while preserving from location', () => {
+  it('should redirect unauthenticated users accessing /events or /my-bookings to /login while preserving from location', () => {
+    const { unmount } = render(
+      <AuthContext.Provider value={makeAuthValue({ isAuthenticated: false })}>
+        <MemoryRouter initialEntries={['/events']}>
+          <Routes>
+            <Route path="/login" element={<LoginProbe />} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="/events" element={<div>Events Content</div>} />
+              <Route path="/my-bookings" element={<div>Bookings Content</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+
+    expect(screen.getByTestId('login-page')).toHaveTextContent('from:/events');
+    unmount();
+
     render(
       <AuthContext.Provider value={makeAuthValue({ isAuthenticated: false })}>
         <MemoryRouter initialEntries={['/my-bookings']}>
           <Routes>
             <Route path="/login" element={<LoginProbe />} />
             <Route element={<ProtectedRoute />}>
+              <Route path="/events" element={<div>Events Content</div>} />
               <Route path="/my-bookings" element={<div>Bookings Content</div>} />
             </Route>
           </Routes>

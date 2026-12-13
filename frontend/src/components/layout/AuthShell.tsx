@@ -13,13 +13,14 @@ export function AuthShell({ title, children }: AuthShellProps) {
         <div className="mb-4">
           <Link
             to="/"
-            className="inline-flex min-h-[44px] items-center font-display text-2xl font-bold text-ink"
+            className="inline-flex min-h-[44px] items-center gap-2 font-display text-2xl font-semibold text-ink"
           >
-            Box Office
+            <span className="inline-block h-3 w-3 rounded-full bg-accent ring-1 ring-ink/20" aria-hidden="true" />
+            <span>Box Office</span>
           </Link>
         </div>
-        <main className="rounded-ticket border border-rule bg-stock p-6 sm:p-8">
-          <h1 className="font-display text-2xl font-bold text-ink">{title}</h1>
+        <main className="hum-surface rounded-card border border-rule p-6 sm:p-8">
+          <h1 className="font-display text-2xl font-semibold text-ink">{title}</h1>
           <div className="mt-6">{children}</div>
         </main>
       </div>

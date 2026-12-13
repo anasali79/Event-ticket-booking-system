@@ -22,7 +22,7 @@ function EventsSkeletonGrid() {
       {[0, 1, 2, 3].map((slot) => (
         <div
           key={slot}
-          className="flex flex-col gap-3 rounded-ticket border border-rule bg-stock p-5 sm:flex-row"
+          className="hum-surface flex flex-col gap-3 rounded-ticket border border-rule p-5 sm:flex-row"
         >
           <div className="flex-1 space-y-3">
             <Skeleton className="h-4 w-28" />
@@ -84,7 +84,7 @@ export function DashboardPage({ now }: DashboardPageProps) {
 
   return (
     <section aria-labelledby="dashboard-heading" className="flex flex-col gap-6">
-      <h1 id="dashboard-heading" className="font-display text-2xl font-bold text-ink">
+      <h1 id="dashboard-heading" className="font-display text-section font-semibold text-ink">
         Upcoming events
       </h1>
 
@@ -119,7 +119,7 @@ export function DashboardPage({ now }: DashboardPageProps) {
               isAdmin ? (
                 <Link
                   to="/admin/events"
-                  className="inline-flex min-h-[44px] items-center rounded-control border border-field-edge bg-stock px-4 py-2 text-base font-semibold text-ink hover:bg-stub"
+                  className="hum-btn hum-btn-secondary inline-flex min-h-[44px] items-center px-4 py-2 text-base font-semibold text-ink"
                 >
                   Create event
                 </Link>

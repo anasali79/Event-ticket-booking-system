@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,18 +7,25 @@ import { ThemeProvider } from '../../context/ThemeContext';
 import { AuthContext, type AuthContextValue } from '../../context/authContextStore';
 import { Navbar } from './Navbar';
 
-function renderNavbar(isAdmin: boolean, logout = vi.fn(), withThemeProvider = false) {
+function renderNavbar(
+  isAdmin: boolean,
+  logout = vi.fn(),
+  withThemeProvider = false,
+  isAuthenticated = true,
+) {
   const authValue: AuthContextValue = {
-    user: {
-      id: 'u-1',
-      name: 'Anas Ali',
-      email: 'anas@example.com',
-      role: isAdmin ? 'admin' : 'user',
-      createdAt: '2026-12-20T10:00:00.000Z',
-    },
-    token: 'tok',
-    isAuthenticated: true,
-    isAdmin,
+    user: isAuthenticated
+      ? {
+          id: 'u-1',
+          name: 'Anas Ali',
+          email: 'anas@example.com',
+          role: isAdmin ? 'admin' : 'user',
+          createdAt: '2026-12-20T10:00:00.000Z',
+        }
+      : null,
+    token: isAuthenticated ? 'tok' : null,
+    isAuthenticated,
+    isAdmin: isAuthenticated && isAdmin,
     login: vi.fn(),
     register: vi.fn(),
     logout,
@@ -46,13 +53,24 @@ describe('Navbar', () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it('should show Events and My Bookings for standard users and hide Manage Events', () => {
+  it('should show Home, Events, My Bookings for standard users and hide Manage Events', () => {
     renderNavbar(false);
 
     expect(screen.getByText('Box Office')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Home' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Events' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'My Bookings' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Manage Events' })).not.toBeInTheDocument();
+  });
+
+  it('should show Sign in and Create account for guests without authenticated links', () => {
+    renderNavbar(false, vi.fn(), false, false);
+
+    expect(screen.getAllByRole('link', { name: 'Home' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Events' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Create account' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'My Bookings' })).not.toBeInTheDocument();
   });
 
   it('should show Manage Events link for admin users and trigger logout on Sign out', async () => {
@@ -94,5 +112,23 @@ describe('Navbar', () => {
     await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(localStorage.getItem('box_office_theme')).toBe('light');
+  });
+
+  it('should update sticky elevation classes smoothly when window scrolls', () => {
+    const { container } = renderNavbar(false, vi.fn(), true);
+    const header = container.querySelector('header');
+    expect(header).toHaveClass('bg-paper');
+
+    Object.defineProperty(window, 'scrollY', { value: 48, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(header).toHaveClass('bg-stock', 'shadow-card');
+
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
   });
 });

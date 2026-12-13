@@ -23,7 +23,7 @@ function BookingsSkeletonList() {
       {[0, 1, 2].map((slot) => (
         <div
           key={slot}
-          className="flex flex-col gap-3 rounded-ticket border border-rule bg-stock p-5 sm:flex-row"
+          className="hum-surface flex flex-col gap-3 rounded-ticket border border-rule p-5 sm:flex-row"
         >
           <div className="flex-1 space-y-3">
             <Skeleton className="h-5 w-36" />
@@ -121,7 +121,7 @@ export function MyBookingsPage({ now }: MyBookingsPageProps) {
 
   return (
     <section aria-labelledby="my-bookings-heading" className="flex w-full max-w-4xl flex-col gap-6">
-      <h1 id="my-bookings-heading" className="font-display text-2xl font-bold text-ink">
+      <h1 id="my-bookings-heading" className="font-display text-section font-semibold text-ink">
         My bookings
       </h1>
 
@@ -159,8 +159,8 @@ export function MyBookingsPage({ now }: MyBookingsPageProps) {
           title="You have no bookings yet."
           action={
             <Link
-              to="/"
-              className="inline-flex min-h-[44px] items-center rounded-control border border-field-edge bg-stock px-4 py-2 text-base font-semibold text-ink transition-[background-color] duration-micro ease-out hover:bg-stub"
+              to="/events"
+              className="hum-btn hum-btn-primary inline-flex min-h-[44px] items-center px-5 py-2.5 text-base font-semibold"
             >
               Browse events
             </Link>

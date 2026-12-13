@@ -10,10 +10,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-ink border border-accent hover:bg-accent-hover',
-  secondary: 'bg-stock text-ink border border-field-edge hover:bg-stub',
-  danger: 'bg-cancelled text-accent-ink border border-cancelled hover:opacity-90',
-  ghost: 'bg-transparent text-ink border border-transparent hover:bg-stub',
+  primary: 'hum-btn hum-btn-primary',
+  secondary: 'bg-stock hum-btn hum-btn-secondary',
+  danger: 'bg-cancelled text-accent-ink hum-btn hum-btn-danger',
+  ghost:
+    'rounded-control border border-transparent bg-transparent text-ink transition-[background-color,color] duration-micro ease-out hover:bg-stub',
 };
 
 export function Button({
@@ -33,8 +34,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={[
-        'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 py-2 text-base font-semibold',
-        'transition-[background-color,border-color,color,opacity,transform] duration-micro ease-out',
+        'inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 text-base font-semibold',
         'disabled:cursor-not-allowed disabled:opacity-55',
         VARIANT_CLASSES[variant],
         className,

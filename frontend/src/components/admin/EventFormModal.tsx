@@ -246,7 +246,7 @@ function EventFormContent({ event, onClose, onSuccess, now }: EventFormContentPr
               updateField('category', changeEvent.target.value as EventCategory)
             }
             className={[
-              'min-h-[44px] w-full rounded-control border bg-stock px-3 py-2 text-base text-ink transition-[border-color] duration-micro ease-out',
+              'min-h-[44px] w-full rounded-control border bg-stock px-3.5 py-2 text-base font-medium text-ink shadow-inset-input transition-[border-color] duration-micro ease-out',
               fieldErrors.category ? 'border-cancelled' : 'border-field-edge',
             ].join(' ')}
           >

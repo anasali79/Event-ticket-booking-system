@@ -14,7 +14,8 @@ describe('Error pages', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to events' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Browse events' })).toHaveAttribute('href', '/events');
     expect(document.title).toBe('Page not found | Box Office');
 
     const results = await axe(container);
@@ -29,7 +30,8 @@ describe('Error pages', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Access restricted' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to events' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Back to events' })).toHaveAttribute('href', '/events');
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/');
     expect(document.title).toBe('Access restricted | Box Office');
 
     const results = await axe(container);

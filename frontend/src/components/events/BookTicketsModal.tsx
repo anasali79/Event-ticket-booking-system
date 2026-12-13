@@ -105,7 +105,7 @@ function BookingFormView({
   return (
     <form noValidate onSubmit={(submitEvent) => void handleSubmit(submitEvent)} className="space-y-5">
       <div className="space-y-1 border-b border-rule pb-4">
-        <h3 className="font-display text-xl font-bold text-ink">{event.name}</h3>
+        <h3 className="font-display text-xl font-semibold text-ink">{event.name}</h3>
         <p className="text-sm text-muted">{event.venue}</p>
         <p className="tabular-nums text-sm text-ink">{formatted.fullLabel}</p>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
@@ -145,7 +145,7 @@ function BookingFormView({
             aria-describedby={displayError ? errorId : undefined}
             onChange={(changeEvent) => updateQuantity(changeEvent.target.value)}
             className={[
-              'min-h-[44px] w-24 rounded-control border bg-stock px-3 py-2 text-center text-base font-semibold text-ink tabular-nums',
+              'min-h-[44px] w-24 rounded-control border bg-stock px-3 py-2 text-center text-base font-semibold text-ink shadow-inset-input tabular-nums',
               validationError ? 'border-cancelled' : 'border-field-edge',
             ].join(' ')}
           />

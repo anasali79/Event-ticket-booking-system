@@ -67,7 +67,7 @@ function AddSeatsForm({ event, onClose, onSuccess }: AddSeatsFormProps) {
       className="space-y-4"
     >
       <div className="space-y-2 border-b border-rule pb-4">
-        <h3 className="font-display text-xl font-bold text-ink">{event.name}</h3>
+        <h3 className="font-display text-xl font-semibold text-ink">{event.name}</h3>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <dt className="text-muted">Event code</dt>

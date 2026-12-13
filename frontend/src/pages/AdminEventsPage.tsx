@@ -22,7 +22,7 @@ function AdminInventorySkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading events inventory"
-      className="rounded-ticket border border-rule bg-stock p-4"
+      className="hum-surface rounded-card border border-rule p-4"
     >
       <div className="space-y-4">
         {[0, 1, 2, 3].map((slot) => (
@@ -168,7 +168,7 @@ export function AdminEventsPage({ now }: AdminEventsPageProps) {
     <section aria-labelledby="admin-events-heading" className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 border-b border-rule pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 id="admin-events-heading" className="font-display text-2xl font-bold text-ink">
+          <h1 id="admin-events-heading" className="font-display text-section font-semibold text-ink">
             Events inventory
           </h1>
           <p className="mt-1 text-sm text-muted">Only upcoming events are listed.</p>
@@ -203,7 +203,7 @@ export function AdminEventsPage({ now }: AdminEventsPageProps) {
         />
       ) : (
         <>
-          <div className="hidden overflow-x-auto rounded-ticket border border-rule bg-stock lg:block">
+          <div className="hum-surface hidden overflow-x-auto rounded-card border border-rule lg:block">
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-rule">
@@ -279,7 +279,7 @@ export function AdminEventsPage({ now }: AdminEventsPageProps) {
               return (
                 <article
                   key={event.id}
-                  className="space-y-3 rounded-ticket border border-rule bg-stock p-4"
+                  className="hum-surface space-y-3 rounded-ticket border border-rule p-4"
                 >
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm text-muted">{CATEGORY_LABELS[event.category]}</span>
@@ -289,7 +289,7 @@ export function AdminEventsPage({ now }: AdminEventsPageProps) {
                   </div>
 
                   <div>
-                    <h2 className="font-display text-xl font-bold text-ink">{event.name}</h2>
+                    <h2 className="font-display text-xl font-semibold text-ink">{event.name}</h2>
                     <p className="mt-0.5 text-sm text-muted">{event.venue}</p>
                   </div>
 

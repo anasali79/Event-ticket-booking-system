@@ -48,7 +48,7 @@ function renderMyBookings(now = new Date('2026-12-19T10:00:00.000Z')) {
       <MemoryRouter initialEntries={['/my-bookings']}>
         <Routes>
           <Route path="/my-bookings" element={<MyBookingsPage now={now} />} />
-          <Route path="/" element={<div>Events Dashboard Target</div>} />
+          <Route path="/events" element={<div>Events Dashboard Target</div>} />
         </Routes>
       </MemoryRouter>
     </ToastProvider>,
@@ -222,7 +222,7 @@ describe('MyBookingsPage', () => {
     });
 
     const browseLink = screen.getByRole('link', { name: 'Browse events' });
-    expect(browseLink).toHaveAttribute('href', '/');
+    expect(browseLink).toHaveAttribute('href', '/events');
 
     const results = await axe(container);
     expect(results).toHaveNoViolations();

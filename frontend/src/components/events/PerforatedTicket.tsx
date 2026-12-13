@@ -22,14 +22,14 @@ export function PerforatedTicket({
   return (
     <article
       className={[
-        'relative flex flex-col overflow-hidden rounded-ticket border border-rule bg-stock sm:flex-row',
+        'hum-surface relative flex flex-col overflow-hidden rounded-ticket border border-rule sm:flex-row',
         muted ? 'opacity-85' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="min-w-0 flex-1 bg-stock p-5">{main}</div>
+      <div className="min-w-0 flex-1 bg-stock p-5 sm:p-6">{main}</div>
 
       <div
         className={[

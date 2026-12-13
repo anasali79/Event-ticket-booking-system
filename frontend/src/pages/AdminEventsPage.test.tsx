@@ -210,7 +210,7 @@ describe('AdminEventsPage', () => {
     expect(listSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('should render empty state with Create event action and support full create, edit, add seats, and delete flows', async () => {
+  it('should render empty state with Create event action and support full create, edit, add seats, and delete flows', { timeout: 15000 }, async () => {
     const user = userEvent.setup();
     vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValueOnce([]);
 

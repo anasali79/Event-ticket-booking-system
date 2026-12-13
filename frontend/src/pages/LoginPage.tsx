@@ -22,7 +22,7 @@ export function LoginPage() {
   const state = location.state as FromLocationState | null;
   const redirectTarget = state?.from?.pathname
     ? `${state.from.pathname}${state.from.search ?? ''}`
-    : '/';
+    : '/events';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -106,7 +106,7 @@ export function LoginPage() {
           <span>New to Box Office?</span>
           <Link
             to="/register"
-            className="inline-flex min-h-[44px] items-center font-semibold text-accent underline underline-offset-4"
+            className="inline-flex min-h-[44px] items-center font-semibold text-accent-2 underline underline-offset-4"
           >
             Create account
           </Link>

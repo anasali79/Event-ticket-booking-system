@@ -20,13 +20,14 @@ Box Office enables customers to browse upcoming live events in India, filter by 
 - **Seeded Admin Bootstrap**: Idempotent `npm run seed:admin` CLI validated against registration password complexity rules.
 
 ### UI & Accessibility Highlights
-- Printed-ticket visual motif (`Chalk Paper`, `Ticket Stock`, `Stub Wash`, `Peacock Teal`, self-hosted `Antonio` + `IBM Plex Sans` with `tabular-nums`).
+- Hallmark **Hum** printed-ticket visual system (`#F7F5EC` grained cream paper, `#FCFBF6` card stock, `#F0EDE0` stub wash, `#F7D21A` pear primary CTA, `#0064BF` royal blue links/focus rings, `Chillax` 500/600 display/body type + `@fontsource/ibm-plex-sans` with `tabular-nums` for INR currency).
+- Public landing page (`/`) featuring a tilted interactive category/seat stepper card, sticky 4-step booking showcase, programme directory rack, dark dotted blueprint paper band, and smooth scroll-elevated sticky navbar.
 - Light and dark themes (`prefers-color-scheme` + persistent toggle), responsive layout (`320px`–`1440px`), keyboard focus-trapped modals, `prefers-reduced-motion` support, and `vitest-axe` accessibility coverage across pages and dialogs.
 
 ## Tech Stack
 
 - **Backend**: Node.js 20+ LTS, TypeScript (strict), Express 4, MongoDB + Mongoose 8, Zod, `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, `express-rate-limit`, `morgan`, Jest + `ts-jest` + Supertest, ESLint + Prettier.
-- **Frontend**: React 19, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router 7, Axios, `lucide-react`, `@fontsource/antonio`, `@fontsource/ibm-plex-sans`, Vitest + React Testing Library + `vitest-axe`, ESLint + Prettier.
+- **Frontend**: React 19, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router 7, Axios, `lucide-react`, `Chillax` (Fontshare) + `@fontsource/ibm-plex-sans`, Vitest + React Testing Library + `vitest-axe`, ESLint + Prettier.
 - **Database**: MongoDB 7 (local via Docker Compose or MongoDB Atlas).
 
 ## Architecture
@@ -66,7 +67,7 @@ event-ticket-booking/
 │       ├── components/     # ui/, layout/, events/, bookings/, admin/
 │       ├── context/        # AuthContext, ThemeContext
 │       ├── hooks/          # useAuth, useEvents, useMyBookings, useAdminEvents, useTheme, useToast, useDocumentTitle
-│       ├── pages/          # LoginPage, RegisterPage, DashboardPage, MyBookingsPage, AdminEventsPage
+│       ├── pages/          # HomePage, LoginPage, RegisterPage, DashboardPage, MyBookingsPage, AdminEventsPage
 │       ├── routes/         # ProtectedRoute, AdminRoute
 │       └── utils/          # currency, datetime, storage, eventFilters, bookingValidation
 ├── docs/                   # API.md, DEPLOYMENT.md, DESIGN.md, DESIGN_BRIEF.md, TEST_REPORT.md, AI_USAGE_LOG.md, screenshots/
@@ -170,10 +171,10 @@ Generated directly from Jest JSON/coverage output in [docs/TEST_REPORT.md](docs/
 | Functions | `100.00%` (149/149) | `>= 90%` |
 | Lines | `100.00%` (665/665) | `>= 90%` |
 
-### Frontend (`26/26` Test Files, `120/120` Tests — `PASS`)
-- Includes `vitest-axe` accessibility audits across `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `Navbar`, and error pages.
-- **V8 Coverage**: `94.99%` Statements | `91.22%` Branches | `94.30%` Functions | `94.99%` Lines.
-- **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 57 source files.
+### Frontend (`27/27` Test Files, `126/126` Tests — `PASS`)
+- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `Navbar`, and error pages.
+- **V8 Coverage**: `94.90%` Statements | `90.86%` Branches | `92.71%` Functions | `94.90%` Lines.
+- **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 59 source files.
 
 See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the full suite-by-suite breakdown.
 
@@ -259,7 +260,7 @@ All responses return `{ data: ... }` on success (or `204` on delete) and `{ erro
 - **Phases 1–2**: Built Express + TypeScript + Zod env validation, `AppError` hierarchy, `Clock` abstraction, MongoDB connection helpers, JWT/bcrypt auth, RBAC middleware, and idempotent `seed:admin` script in strict Red-Green-Refactor cycles.
 - **Phases 3–5**: Implemented Events CRUD, literal-escaped `GET /api/events/search`, and atomic `$inc` seat top-up with real MongoDB unique-index and concurrency tests.
 - **Phases 6–8**: Implemented atomic ticket booking (`INVALID_TICKET_COUNT`, minor-unit pricing, price snapshot, compensation), owner-only cancellation + `GET /api/bookings/me`, `EVENT_HAS_BOOKINGS` delete guard, security integration tests, `docs/API.md`, and automated `docs/TEST_REPORT.md` generation (100% coverage across 222 tests).
-- **Phases 9A, 9–15**: Created [docs/DESIGN.md](docs/DESIGN.md), Vite/React/Tailwind foundation, Axios interceptors, `AuthContext`, `LoginPage`, `RegisterPage`, `DashboardPage` with debounced URL-synced filters, `BookTicketsModal`, `MyBookingsPage`, `AdminEventsPage`, dark mode, `useDocumentTitle`, favicon, and `vitest-axe` + `sloplint` verification.
+- **Phases 9A, 9–15 & Hum Redesign**: Created [docs/DESIGN.md](docs/DESIGN.md), Vite/React/Tailwind foundation, Axios interceptors, `AuthContext`, public `HomePage` (`/`), `LoginPage`, `RegisterPage`, `/events` `DashboardPage` with debounced URL-synced filters, `BookTicketsModal`, `MyBookingsPage`, `AdminEventsPage`, Hallmark `Hum` redesign tokens/surfaces, dark mode, `useDocumentTitle`, favicon, smooth animated navbar, and `vitest-axe` + `sloplint` verification.
 - **Phases 17–18**: Added multi-origin `CORS_ORIGIN`, `trust proxy`, `render.yaml`, `frontend/vercel.json`, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), and this `README.md` with final verification audits. (Phase 16 Playwright/screenshots skipped so screenshots can be added manually.)
 
 ### Where I Corrected or Disagreed with the AI

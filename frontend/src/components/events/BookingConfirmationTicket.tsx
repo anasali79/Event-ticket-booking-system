@@ -31,7 +31,7 @@ export function BookingConfirmationTicket({
         main={
           <>
             <Badge tone="confirmed">Confirmed</Badge>
-            <h3 className="mt-2 font-display text-xl font-bold text-ink">{event.name}</h3>
+            <h3 className="mt-2 font-display text-xl font-semibold text-ink">{event.name}</h3>
             <dl className="mt-3 space-y-1 text-sm">
               <div className="flex gap-2">
                 <dt className="shrink-0 text-muted">Venue:</dt>
@@ -74,7 +74,7 @@ export function BookingConfirmationTicket({
         <Link
           to="/my-bookings"
           onClick={onDone}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-field-edge bg-stock px-4 py-2 text-base font-semibold text-ink transition-[background-color] duration-micro ease-out hover:bg-stub"
+          className="hum-btn hum-btn-secondary inline-flex min-h-[44px] items-center justify-center px-4 py-2 text-base font-semibold text-ink"
         >
           View my bookings
         </Link>

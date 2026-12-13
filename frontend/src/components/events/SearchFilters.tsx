@@ -214,7 +214,7 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
       noValidate
       aria-label="Filter events"
       onSubmit={handleSubmit}
-      className="rounded-ticket border border-rule bg-stock p-4 sm:p-5"
+      className="hum-surface rounded-card border border-rule p-5 sm:p-6"
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Input
@@ -246,7 +246,7 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
             onChange={(event) =>
               handleImmediateFieldChange('category', event.target.value as EventCategory | '')
             }
-            className="min-h-[44px] w-full min-w-0 rounded-control border border-field-edge bg-stock px-3 py-2 text-base text-ink transition-[border-color] duration-micro ease-out"
+            className="min-h-[44px] w-full min-w-0 rounded-control border border-field-edge bg-stock px-3.5 py-2 text-base font-medium text-ink shadow-inset-input transition-[border-color] duration-micro ease-out"
           >
             <option value="">All categories</option>
             {EVENT_CATEGORIES.map((category) => (

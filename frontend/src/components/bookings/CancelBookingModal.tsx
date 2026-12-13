@@ -84,7 +84,7 @@ function CancelBookingContent({
   return (
     <div className="space-y-5">
       <div className="space-y-1.5 border-b border-rule pb-4">
-        <h3 className="font-display text-xl font-bold text-ink">{booking.event.name}</h3>
+        <h3 className="font-display text-xl font-semibold text-ink">{booking.event.name}</h3>
         <p className="text-sm text-muted">{booking.event.venue}</p>
         <p className="tabular-nums text-sm text-ink">{formattedEventDate.fullLabel}</p>
         <p className="tabular-nums pt-1 text-sm font-semibold text-ink">

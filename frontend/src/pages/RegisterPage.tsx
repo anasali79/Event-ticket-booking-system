@@ -32,7 +32,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/events" replace />;
   }
 
   const lengthMet = password.length >= 8 && password.length <= 72;
@@ -69,7 +69,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await register(trimmedName, trimmedEmail, password);
-      navigate('/', { replace: true });
+      navigate('/events', { replace: true });
     } catch (error) {
       if (getErrorCode(error) === 'EMAIL_ALREADY_REGISTERED') {
         setFieldErrors({ email: 'This email is already registered' });
@@ -174,7 +174,7 @@ export function RegisterPage() {
           <span>Already have an account?</span>
           <Link
             to="/login"
-            className="inline-flex min-h-[44px] items-center font-semibold text-accent underline underline-offset-4"
+            className="inline-flex min-h-[44px] items-center font-semibold text-accent-2 underline underline-offset-4"
           >
             Sign in
           </Link>

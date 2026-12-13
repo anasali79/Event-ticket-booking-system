@@ -81,7 +81,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         data-testid="modal-backdrop"
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-ink/50"
+        className="fixed inset-0 bg-ink/45"
       />
       <div
         ref={dialogRef}
@@ -89,10 +89,10 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-dialog-enter relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-ticket border border-rule bg-stock p-6 text-ink"
+        className="hum-surface animate-dialog-enter relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-card border border-rule p-6 text-ink"
       >
         <div className="flex items-start justify-between gap-4 border-b border-rule pb-4">
-          <h2 id={titleId} className="font-display text-xl font-bold text-ink">
+          <h2 id={titleId} className="font-display text-xl font-semibold text-ink">
             {title}
           </h2>
           <button

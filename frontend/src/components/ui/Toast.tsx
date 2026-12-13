@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className={`animate-toast-enter pointer-events-auto flex items-center justify-between gap-2 rounded-control border py-1.5 pl-4 pr-1.5 text-sm font-semibold ${TONE_CLASSES[toast.tone]}`}
+            className={`animate-toast-enter pointer-events-auto flex items-center justify-between gap-2 rounded-stock border py-1.5 pl-4 pr-1.5 text-sm font-semibold shadow-card ${TONE_CLASSES[toast.tone]}`}
           >
             <span>{toast.message}</span>
             <button
