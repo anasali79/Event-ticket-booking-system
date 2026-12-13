@@ -1,0 +1,232 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders } from 'axios';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import * as eventsApi from '../api/events';
+import { ToastProvider } from '../components/ui/Toast';
+import { AuthContext, type AuthContextValue } from '../context/authContextStore';
+import type { Event } from '../types/api';
+import { DashboardPage } from './DashboardPage';
+
+function makeEvent(overrides: Partial<Event> = {}): Event {
+  return {
+    id: 'evt-1',
+    eventCode: 'MUM-201',
+    name: 'Prateek Kuhad Silhouettes Tour',
+    venue: 'NCPA Jamshed Bhabha, Mumbai',
+    category: 'concert',
+    dateTime: '2026-12-20T14:00:00.000Z',
+    ticketPrice: 1450,
+    seatsAvailable: 12,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function renderDashboard(initialEntry = '/', now = new Date('2026-12-19T05:00:00.000Z'), isAdmin = false) {
+  const authValue: AuthContextValue = {
+    user: {
+      id: 'u-1',
+      name: 'Anas Ali',
+      email: 'anas@example.com',
+      role: isAdmin ? 'admin' : 'user',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    },
+    token: 'tok-1',
+    isAuthenticated: true,
+    isAdmin,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+  };
+
+  return render(
+    <ToastProvider>
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <Routes>
+            <Route path="/" element={<DashboardPage now={now} />} />
+            <Route path="/my-bookings" element={<div>My Bookings Target</div>} />
+            <Route path="/admin/events" element={<div>Admin Events Target</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </ToastProvider>,
+  );
+}
+
+describe('DashboardPage', () => {
+  const fixedNow = new Date('2026-12-19T05:00:00.000Z');
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('should show loading skeletons with aria-busy, load events via listEventsApi, show result count, and pass axe audit', async () => {
+    let resolveList!: (events: Event[]) => void;
+    const listSpy = vi.spyOn(eventsApi, 'listEventsApi').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+
+    const { container } = renderDashboard('/', fixedNow);
+
+    expect(screen.getByLabelText(/event name/i)).toBeInTheDocument();
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+
+    resolveList([
+      makeEvent({ id: 'evt-1', name: 'Prateek Kuhad Silhouettes Tour' }),
+      makeEvent({
+        id: 'evt-2',
+        eventCode: 'BLR-102',
+        name: 'Bengaluru Open Comedy Showcase',
+        venue: 'Good Shepherd Auditorium, Bengaluru',
+        category: 'theatre',
+        dateTime: '2026-12-21T13:30:00.000Z',
+      }),
+    ]);
+
+    await waitFor(() => {
+      expect(screen.getByText('2 events')).toBeInTheDocument();
+    });
+    expect(listSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('heading', { name: 'Prateek Kuhad Silhouettes Tour' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bengaluru Open Comedy Showcase' })).toBeInTheDocument();
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should restore filters from URL query string and call searchEventsApi with non-empty params only', async () => {
+    const searchSpy = vi
+      .spyOn(eventsApi, 'searchEventsApi')
+      .mockResolvedValue([makeEvent({ id: 'evt-1', name: 'NCPA Jazz Collective' })]);
+    const listSpy = vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([]);
+
+    renderDashboard('/?category=concert&venue=Mumbai', fixedNow);
+
+    await waitFor(() => {
+      expect(screen.getByText('1 event')).toBeInTheDocument();
+    });
+    expect(listSpy).not.toHaveBeenCalled();
+    expect(searchSpy).toHaveBeenCalledWith({ category: 'concert', venue: 'Mumbai' });
+    expect(screen.getByLabelText(/category/i)).toHaveValue('concert');
+    expect(screen.getByLabelText(/venue/i)).toHaveValue('Mumbai');
+  });
+
+  it('should ignore stale responses so only the latest search request wins', async () => {
+    vi.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([
+      makeEvent({ id: 'evt-init', name: 'Initial Event Listing' }),
+    ]);
+
+    let resolveFirst!: (events: Event[]) => void;
+    let resolveSecond!: (events: Event[]) => void;
+    const searchSpy = vi
+      .spyOn(eventsApi, 'searchEventsApi')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    renderDashboard('/', fixedNow);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await user.selectOptions(screen.getByLabelText(/category/i), 'concert');
+    await user.selectOptions(screen.getByLabelText(/category/i), 'theatre');
+    expect(searchSpy).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveSecond([makeEvent({ id: 'evt-new', name: 'Latest Theatre Listing', category: 'theatre' })]);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('heading', { name: 'Latest Theatre Listing' })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveFirst([makeEvent({ id: 'evt-old', name: 'Stale Concert Listing', category: 'concert' })]);
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('heading', { name: 'Stale Concert Listing' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Latest Theatre Listing' })).toBeInTheDocument();
+  });
+
+  it('should show error state with Retry button and refetch when Retry is clicked', async () => {
+    const user = userEvent.setup();
+    const listSpy = vi
+      .spyOn(eventsApi, 'listEventsApi')
+      .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+      .mockResolvedValueOnce([makeEvent({ id: 'evt-1', name: 'Recovered Concert' })]);
+
+    renderDashboard('/', fixedNow);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Unable to load events. Check your connection and retry.'),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Recovered Concert' })).toBeInTheDocument();
+    });
+    expect(listSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('should show filtered empty state with Clear filters and unfiltered empty state', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(eventsApi, 'searchEventsApi').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([]);
+
+    renderDashboard('/?name=Nonexistent', fixedNow);
+
+    await waitFor(() => {
+      expect(screen.getByText('No events match these filters.')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('No upcoming events are listed right now.')).toBeInTheDocument();
+    });
+  });
+
+  it('should handle API validation error gracefully on fetch', async () => {
+    vi.spyOn(eventsApi, 'listEventsApi').mockRejectedValueOnce(
+      new AxiosError('Server Error', 'ERR_BAD_RESPONSE', undefined, undefined, {
+        status: 500,
+        statusText: 'Internal Server Error',
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+        data: { error: { code: 'INTERNAL_ERROR', message: 'Server error' } },
+      }),
+    );
+
+    renderDashboard('/', fixedNow);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    });
+  });
+});
