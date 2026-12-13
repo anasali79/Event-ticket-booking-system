@@ -232,4 +232,53 @@ describe('DashboardPage', () => {
     expect(searchSpy).not.toHaveBeenCalled();
     expect(listSpy).not.toHaveBeenCalled();
   });
+
+  it('should open booking modal, book tickets, decrement ticket seat count without reload, and restore focus on close', async () => {
+    const user = userEvent.setup();
+    const listSpy = vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([
+      makeEvent({
+        id: 'evt-1',
+        name: 'Prateek Kuhad Silhouettes Tour',
+        ticketPrice: 1450,
+        seatsAvailable: 12,
+      }),
+    ]);
+    const bookSpy = vi.spyOn(eventsApi, 'bookEventApi').mockResolvedValue({
+      id: 'bk-101',
+      userId: 'u-1',
+      eventId: 'evt-1',
+      tickets: 3,
+      pricePerTicket: 1450,
+      totalPrice: 4350,
+      bookedAt: '2026-12-19T06:00:00.000Z',
+      status: 'confirmed',
+    });
+
+    renderDashboard('/', fixedNow);
+
+    const bookButton = await screen.findByRole('button', { name: 'Book tickets' });
+    await user.click(bookButton);
+
+    expect(screen.getByRole('dialog', { name: 'Book tickets' })).toBeInTheDocument();
+
+    const increaseBtn = screen.getByRole('button', { name: /increase/i });
+    await user.click(increaseBtn);
+    await user.click(increaseBtn);
+
+    const modalDialog = screen.getByRole('dialog', { name: 'Book tickets' });
+    await user.click(within(modalDialog).getByRole('button', { name: 'Book tickets' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Tickets booked' })).toBeInTheDocument();
+    });
+    expect(bookSpy).toHaveBeenCalledWith('evt-1', 3);
+    expect(listSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('9 seats left')).toBeInTheDocument();
+    expect(screen.getByText('Only 9 left')).toBeInTheDocument();
+    expect(bookButton).toHaveFocus();
+  });
 });
