@@ -1,5 +1,6 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { BookTicketsModal } from '../components/events/BookTicketsModal';
 import { EventProgramme } from '../components/events/EventProgramme';
 import { SearchFilters } from '../components/events/SearchFilters';
 import { Button } from '../components/ui/Button';
@@ -7,7 +8,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { useEvents } from '../hooks/useEvents';
-import type { EventSearchParams } from '../types/api';
+import type { Event, EventSearchParams } from '../types/api';
 import { filtersToSearchParams, parseSearchParamsToFilters } from '../utils/eventFilters';
 
 export interface DashboardPageProps {
@@ -42,9 +43,19 @@ function EventsSkeletonGrid() {
 export function DashboardPage({ now }: DashboardPageProps) {
   const { isAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [bookingEventId, setBookingEventId] = useState<string | null>(null);
+  const [bookingEventSnapshot, setBookingEventSnapshot] = useState<Event | null>(null);
 
   const filters = useMemo(() => parseSearchParamsToFilters(searchParams), [searchParams]);
-  const { events, isLoading, error, hasFilters, retry } = useEvents(filters);
+  const { events, isLoading, error, hasFilters, retry, refresh, decrementEventSeats } =
+    useEvents(filters);
+
+  const activeBookingEvent = useMemo(() => {
+    if (!bookingEventId) {
+      return null;
+    }
+    return events.find((item) => item.id === bookingEventId) ?? bookingEventSnapshot;
+  }, [bookingEventId, events, bookingEventSnapshot]);
 
   const handleFiltersChange = useCallback(
     (nextFilters: EventSearchParams) => {
@@ -56,6 +67,16 @@ export function DashboardPage({ now }: DashboardPageProps) {
   const handleClearFilters = useCallback(() => {
     setSearchParams(new URLSearchParams(), { replace: true });
   }, [setSearchParams]);
+
+  const handleOpenBooking = useCallback((event: Event) => {
+    setBookingEventId(event.id);
+    setBookingEventSnapshot(event);
+  }, []);
+
+  const handleCloseBooking = useCallback(() => {
+    setBookingEventId(null);
+    setBookingEventSnapshot(null);
+  }, []);
 
   const resultCountText = events.length === 1 ? '1 event' : `${events.length} events`;
 
@@ -109,9 +130,16 @@ export function DashboardPage({ now }: DashboardPageProps) {
           <p className="tabular-nums text-sm font-semibold text-muted" aria-live="polite">
             {resultCountText}
           </p>
-          <EventProgramme events={events} onBook={() => {}} now={now} />
+          <EventProgramme events={events} onBook={handleOpenBooking} now={now} />
         </>
       )}
+
+      <BookTicketsModal
+        event={activeBookingEvent}
+        onClose={handleCloseBooking}
+        onBooked={decrementEventSeats}
+        onRefresh={refresh}
+      />
     </section>
   );
 }

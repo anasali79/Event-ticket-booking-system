@@ -90,7 +90,7 @@ describe('BookTicketsModal', () => {
     expect(screen.getByRole('dialog', { name: 'Book tickets' })).toBeInTheDocument();
     expect(screen.getByText(event.name)).toBeInTheDocument();
     expect(screen.getByText(event.venue)).toBeInTheDocument();
-    expect(screen.getByText(formatted.fullLabel)).toBeInTheDocument();
+    expect(screen.getByText(formatted.fullLabel.replace(/\s+/g, ' '))).toBeInTheDocument();
     expect(screen.getByText('₹19.99 per ticket')).toBeInTheDocument();
     expect(screen.getByText('3 seats left')).toBeInTheDocument();
 
@@ -185,7 +185,9 @@ describe('BookTicketsModal', () => {
     expect(screen.getByText('Confirmed')).toBeInTheDocument();
     expect(screen.getByText('2 tickets')).toBeInTheDocument();
     expect(screen.getByText('₹2,900.00')).toBeInTheDocument();
-    expect(screen.getByText(formatDateTime('2026-12-19T12:00:00.000Z').fullLabel)).toBeInTheDocument();
+    expect(
+      screen.getByText(formatDateTime('2026-12-19T12:00:00.000Z').fullLabel.replace(/\s+/g, ' ')),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /view my bookings/i })).toHaveAttribute(
       'href',
       '/my-bookings',
