@@ -1,3 +1,4 @@
+import { resolveApiOrigin } from '../api/client';
 import concertCover from '../assets/events/concert.jpg';
 import conferenceCover from '../assets/events/conference.jpg';
 import otherCover from '../assets/events/other.jpg';
@@ -14,8 +15,21 @@ const CATEGORY_COVER_IMAGES: Record<EventCategory, string> = {
 };
 
 /**
- * Returns the bundled editorial stage cover asset for an event category.
+ * Returns the custom uploaded/external cover URL resolved against the API origin when set,
+ * otherwise falling back to the bundled editorial cover asset for the event category.
  */
-export function getEventCoverImage(category: EventCategory): string {
+export function getEventCoverImage(
+  category: EventCategory,
+  imageUrl?: string,
+  rawApiBaseUrl: string | undefined = import.meta.env.VITE_API_URL,
+): string {
+  const trimmedUrl = imageUrl?.trim();
+  if (trimmedUrl) {
+    if (trimmedUrl.startsWith('/api/')) {
+      return `${resolveApiOrigin(rawApiBaseUrl)}${trimmedUrl}`;
+    }
+    return trimmedUrl;
+  }
+
   return CATEGORY_COVER_IMAGES[category] ?? otherCover;
 }

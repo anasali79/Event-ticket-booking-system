@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
-import { createApiClient, registerUnauthorizedHandler, resolveApiBaseUrl } from './client';
+import {
+  createApiClient,
+  registerUnauthorizedHandler,
+  resolveApiBaseUrl,
+  resolveApiOrigin,
+} from './client';
 import { clearSession, getToken, getUser, setToken, setUser } from '../utils/storage';
 import { loginApi, registerApi } from './auth';
 import {
@@ -11,6 +16,7 @@ import {
   listEventsApi,
   searchEventsApi,
   updateEventApi,
+  uploadEventImageApi,
 } from './events';
 import { cancelBookingApi, listMyBookingsApi } from './bookings';
 
@@ -179,5 +185,41 @@ describe('API client interceptors and endpoint modules', () => {
     expect(client.defaults.baseURL).toBe(
       'https://event-ticket-booking-system-tg8f.onrender.com/api',
     );
+    expect(resolveApiOrigin('https://event-ticket-booking-system-tg8f.onrender.com/api')).toBe(
+      'https://event-ticket-booking-system-tg8f.onrender.com',
+    );
+    expect(resolveApiOrigin('/api')).toBe('');
+  });
+
+  it('should send FormData and clear default JSON Content-Type header in uploadEventImageApi', async () => {
+    let capturedData: unknown;
+    let capturedContentType: unknown;
+
+    const adapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+      capturedData = config.data;
+      capturedContentType = config.headers.get('Content-Type');
+      return {
+        status: 201,
+        statusText: 'Created',
+        headers: new AxiosHeaders(),
+        config,
+        data: {
+          data: {
+            id: 'img-1',
+            imageUrl: '/api/events/images/img-1',
+            contentType: 'image/png',
+            sizeBytes: 12,
+          },
+        },
+      };
+    };
+
+    const client = createApiClient({ adapter });
+    const file = new File(['hello'], 'poster.png', { type: 'image/png' });
+    const uploaded = await uploadEventImageApi(file, client);
+
+    expect(capturedData).toBeInstanceOf(FormData);
+    expect(capturedContentType).toBe('multipart/form-data');
+    expect(uploaded.imageUrl).toBe('/api/events/images/img-1');
   });
 });

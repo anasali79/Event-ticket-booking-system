@@ -6,6 +6,8 @@ export const MAX_EVENT_TEXT_LENGTH = 120;
 export const MIN_EVENT_TEXT_LENGTH = 2;
 export const MAX_TICKET_PRICE = 1_000_000;
 export const MAX_SEATS = 100_000;
+export const MAX_EVENT_IMAGE_BYTES = 2 * 1024 * 1024;
+export const ALLOWED_EVENT_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
 export interface EventFormValues {
   eventCode: string;
@@ -216,4 +218,21 @@ export function validateAddSeats(raw: string): AddSeatsValidationResult {
     return { valid: false, seats: null, error: 'Seats to add cannot exceed 100,000.' };
   }
   return { valid: true, seats: parsed, error: null };
+}
+
+/**
+ * Validates an admin-selected cover image file for MIME type and maximum 2 MB size.
+ */
+export function validateEventImageFile(file: File): string | null {
+  const isAllowedType = (ALLOWED_EVENT_IMAGE_MIME_TYPES as readonly string[]).includes(file.type);
+  if (!isAllowedType) {
+    return 'Only PNG, JPEG, or WebP images are allowed.';
+  }
+  if (file.size <= 0) {
+    return 'Selected image file is empty.';
+  }
+  if (file.size > MAX_EVENT_IMAGE_BYTES) {
+    return 'Image size must be 2 MB or smaller.';
+  }
+  return null;
 }

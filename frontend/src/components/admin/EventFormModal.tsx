@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { getErrorCode, getErrorMessage } from '../../api/errors';
-import { createEventApi, updateEventApi } from '../../api/events';
+import { createEventApi, updateEventApi, uploadEventImageApi } from '../../api/events';
 import { useToast } from '../../hooks/useToast';
 import {
   EVENT_CATEGORIES,
@@ -10,11 +18,13 @@ import {
 } from '../../types/api';
 import { toLocalInputValue } from '../../utils/datetime';
 import { CATEGORY_LABELS } from '../../utils/eventFilters';
+import { getEventCoverImage } from '../../utils/eventImages';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 import {
   validateEventForm,
+  validateEventImageFile,
   type EventFormErrors,
   type EventFormValues,
 } from './eventValidation';
@@ -71,6 +81,7 @@ function getInitialValues(event: Event | null): {
 function buildUpdatePayload(
   event: Event,
   parsed: NonNullable<ReturnType<typeof validateEventForm>['parsed']>,
+  imageUrl: string | null,
 ): UpdateEventPayload {
   const payload: UpdateEventPayload = {};
   if (parsed.eventCode !== event.eventCode) {
@@ -91,6 +102,10 @@ function buildUpdatePayload(
   if (parsed.ticketPrice !== event.ticketPrice) {
     payload.ticketPrice = parsed.ticketPrice;
   }
+  const initialImageUrl = event.imageUrl ?? null;
+  if (imageUrl !== initialImageUrl) {
+    payload.imageUrl = imageUrl;
+  }
   return payload;
 }
 
@@ -99,12 +114,18 @@ function EventFormContent({ event, onClose, onSuccess, now }: EventFormContentPr
   const { showToast } = useToast();
   const categorySelectId = useId();
   const categoryErrorId = `${categorySelectId}-error`;
+  const imageInputId = useId();
+  const imageHintId = `${imageInputId}-hint`;
+  const imageErrorId = `${imageInputId}-error`;
 
   const [{ values: initialValues, initialDateTimeLocal }] = useState(() =>
     getInitialValues(event),
   );
   const [values, setValues] = useState<EventFormValues>(initialValues);
   const [fieldErrors, setFieldErrors] = useState<EventFormErrors>({});
+  const [imageUrl, setImageUrl] = useState<string | null>(() => event?.imageUrl ?? null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const inFlightRef = useRef(false);
@@ -122,9 +143,34 @@ function EventFormContent({ event, onClose, onSuccess, now }: EventFormContentPr
     setServerError(null);
   };
 
+  const handleImageFileChange = async (changeEvent: ChangeEvent<HTMLInputElement>) => {
+    const file = changeEvent.target.files?.[0];
+    changeEvent.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    const validationError = validateEventImageFile(file);
+    if (validationError) {
+      setImageError(validationError);
+      return;
+    }
+
+    setImageError(null);
+    setUploadingImage(true);
+    try {
+      const uploaded = await uploadEventImageApi(file);
+      setImageUrl(uploaded.imageUrl);
+    } catch (error) {
+      setImageError(getErrorMessage(error));
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const handleSubmit = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
-    if (inFlightRef.current) {
+    if (inFlightRef.current || uploadingImage) {
       return;
     }
 
@@ -144,7 +190,7 @@ function EventFormContent({ event, onClose, onSuccess, now }: EventFormContentPr
     const parsed = validation.parsed;
 
     if (event) {
-      const payload = buildUpdatePayload(event, parsed);
+      const payload = buildUpdatePayload(event, parsed, imageUrl);
       if (Object.keys(payload).length === 0) {
         onClose();
         return;
@@ -185,6 +231,7 @@ function EventFormContent({ event, onClose, onSuccess, now }: EventFormContentPr
         dateTime: parsed.dateTimeUtc,
         ticketPrice: parsed.ticketPrice,
         seatsAvailable: parsed.seatsAvailable,
+        ...(imageUrl ? { imageUrl } : {}),
       });
       onSuccess(createdEvent);
       showToast('Event created', 'success');
@@ -336,11 +383,80 @@ function EventFormContent({ event, onClose, onSuccess, now }: EventFormContentPr
         )}
       </div>
 
+      <div className="space-y-2 border-t border-rule pt-4">
+        <label htmlFor={imageInputId} className="block text-sm font-semibold text-ink">
+          Cover image (optional)
+        </label>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="h-16 w-28 shrink-0 overflow-hidden rounded-control border border-rule bg-paper-2">
+            {imageUrl ? (
+              <img
+                src={getEventCoverImage(values.category, imageUrl)}
+                alt="Event cover preview"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <img
+                src={getEventCoverImage(values.category)}
+                alt="Default category cover preview"
+                className="h-full w-full object-cover opacity-80"
+              />
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <input
+              id={imageInputId}
+              name="coverImage"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={submitting || uploadingImage}
+              aria-invalid={imageError ? 'true' : undefined}
+              aria-describedby={imageError ? imageErrorId : imageHintId}
+              onChange={(changeEvent) => void handleImageFileChange(changeEvent)}
+              className="block w-full text-xs text-ink file:mr-3 file:min-h-[38px] file:cursor-pointer file:rounded-control file:border file:border-field-edge file:bg-stock file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-stub disabled:cursor-not-allowed disabled:opacity-55"
+            />
+            <p id={imageHintId} className="text-xs text-muted">
+              {uploadingImage
+                ? 'Uploading cover image...'
+                : 'PNG, JPEG, or WebP up to 2 MB. Category cover used if omitted.'}
+            </p>
+            {imageUrl ? (
+              <div>
+                <button
+                  type="button"
+                  disabled={submitting || uploadingImage}
+                  onClick={() => {
+                    setImageUrl(null);
+                    setImageError(null);
+                  }}
+                  className="inline-flex min-h-[36px] items-center whitespace-nowrap text-xs font-semibold text-cancelled hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  Remove image
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        {imageError ? (
+          <p id={imageErrorId} role="alert" className="text-xs font-semibold text-cancelled">
+            {imageError}
+          </p>
+        ) : null}
+      </div>
+
       <div className="flex flex-col-reverse gap-3 border-t border-rule pt-4 sm:flex-row sm:justify-end">
         <Button type="button" variant="secondary" disabled={submitting} onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" loading={submitting}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={submitting}
+          disabled={submitting || uploadingImage}
+        >
           {isEdit ? 'Save changes' : 'Create event'}
         </Button>
       </div>

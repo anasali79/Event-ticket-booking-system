@@ -23,6 +23,13 @@ export function resolveApiBaseUrl(rawUrl?: string): string {
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 }
 
+/**
+ * Resolves the backend origin (without trailing `/api`) for static or binary `/api/...` URLs.
+ */
+export function resolveApiOrigin(rawUrl?: string): string {
+  return resolveApiBaseUrl(rawUrl).replace(/\/api$/, '');
+}
+
 export interface ApiClientOptions {
   baseURL?: string;
   adapter?: AxiosAdapter;
@@ -48,6 +55,9 @@ export function createApiClient(options: ApiClientOptions = {}): AxiosInstance {
     const token = getToken();
     if (token) {
       config.headers.set('Authorization', `Bearer ${token}`);
+    }
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      config.headers.set('Content-Type', 'multipart/form-data');
     }
     return config;
   });

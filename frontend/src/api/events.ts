@@ -6,6 +6,7 @@ import type {
   Event,
   EventSearchParams,
   UpdateEventPayload,
+  UploadedEventImage,
 } from '../types/api';
 import { apiClient } from './client';
 
@@ -73,5 +74,21 @@ export async function bookEventApi(
   const response = await client.post<ApiSuccessResponse<Booking>>(`/events/${eventId}/book`, {
     tickets,
   });
+  return response.data.data;
+}
+
+/**
+ * Uploads an event cover image file (PNG/JPEG/WebP) as multipart form data for admin event creation/editing.
+ */
+export async function uploadEventImageApi(
+  file: File,
+  client: AxiosInstance = apiClient,
+): Promise<UploadedEventImage> {
+  const formData = new FormData();
+  formData.append('image', file);
+  const response = await client.post<ApiSuccessResponse<UploadedEventImage>>(
+    '/events/upload-image',
+    formData,
+  );
   return response.data.data;
 }

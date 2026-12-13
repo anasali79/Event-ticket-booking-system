@@ -162,19 +162,19 @@ npm run build           # Type-check and Vite production bundle
 
 Generated directly from Jest JSON/coverage output in [docs/TEST_REPORT.md](docs/TEST_REPORT.md) and Vitest V8 coverage:
 
-### Backend (`30/30` Suites, `224/224` Tests — `PASS`)
-- **22 unit suites** (`FakeUserRepository`, `FakeEventRepository`, `FakeBookingRepository`, `FixedClock`) + **8 real MongoDB integration suites** (Supertest against `MONGODB_URI_TEST`).
+### Backend (`32/32` Suites, `234/234` Tests — `PASS`)
+- **23 unit suites** (`FakeUserRepository`, `FakeEventRepository`, `FakeEventImageRepository`, `FakeBookingRepository`, `FixedClock`) + **9 real MongoDB integration suites** (Supertest against `MONGODB_URI_TEST`).
 
 | Metric | Backend Coverage | Gate Threshold |
 | --- | --- | --- |
-| Statements | `100.00%` (690/690) | `>= 90%` |
-| Branches | `100.00%` (250/250) | `>= 85%` |
-| Functions | `100.00%` (150/150) | `>= 90%` |
-| Lines | `100.00%` (686/686) | `>= 90%` |
+| Statements | `100.00%` (771/771) | `>= 90%` |
+| Branches | `99.64%` (281/282) | `>= 85%` |
+| Functions | `100.00%` (163/163) | `>= 90%` |
+| Lines | `100.00%` (766/766) | `>= 90%` |
 
-### Frontend (`29/29` Test Files, `140/140` Tests — `PASS`)
-- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, `TicketPreviewModal`/`IosWalletSheet`, `SearchFilters`/`IosDatePicker`, `Navbar`, and error pages.
-- **V8 Coverage**: `94.73%` Statements | `90.58%` Branches | `90.32%` Functions | `94.73%` Lines.
+### Frontend (`30/30` Test Files, `147/147` Tests — `PASS`)
+- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, `EventFormModal` (cover upload), `TicketPreviewModal`/`IosWalletSheet`, `SearchFilters`/`IosDatePicker`, `Navbar`, and error pages.
+- **V8 Coverage**: `94.77%` Statements | `90.66%` Branches | `90.55%` Functions | `94.77%` Lines.
 - **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 64 source files.
 
 See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the full suite-by-suite breakdown.
@@ -214,7 +214,9 @@ All responses return `{ data: ... }` on success (or `204` on delete) and `{ erro
 | `GET /api/health` | Public | Health check (`{ data: { status: "ok" } }`) |
 | `POST /api/auth/register` | Public | Register customer (`role: "user"` forced) |
 | `POST /api/auth/login` | Public | Authenticate and return user + JWT |
-| `POST /api/events` | JWT + `admin` | Create upcoming event (unique `eventCode`) |
+| `POST /api/events/upload-image` | JWT + `admin` | Upload PNG/JPEG/WebP event cover (`<= 2 MB`) to MongoDB |
+| `GET /api/events/images/:id` | Public | Stream stored event cover image with cross-origin headers |
+| `POST /api/events` | JWT + `admin` | Create upcoming event (unique `eventCode`, optional `imageUrl`) |
 | `GET /api/events` | Public | List upcoming events ascending by `dateTime` |
 | `GET /api/events/search` | Public | Filter by `name`, `venue`, `category`, dates, prices |
 | `PUT /api/events/:id` | JWT + `admin` | Partial update (`seatsAvailable` rejected) |

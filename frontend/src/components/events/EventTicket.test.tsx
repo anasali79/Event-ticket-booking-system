@@ -110,4 +110,16 @@ describe('EventTicket', () => {
     expect(btn.getAttribute('title')).toMatch(/already started/i);
     expect(btn.getAttribute('aria-label')).toMatch(/started/i);
   });
+
+  it('should display custom event imageUrl when provided on event record', () => {
+    const event = makeEvent({
+      imageUrl: 'https://cdn.example.com/posters/custom-tour.jpg',
+    });
+    render(<EventTicket event={event} onBook={vi.fn()} now={now} />);
+
+    const coverImg = screen.getByRole('img', {
+      name: `Concert stage visual for ${event.name}`,
+    });
+    expect(coverImg).toHaveAttribute('src', 'https://cdn.example.com/posters/custom-tour.jpg');
+  });
 });

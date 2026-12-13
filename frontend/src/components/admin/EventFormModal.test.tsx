@@ -390,4 +390,88 @@ describe('EventFormModal', () => {
       seatsAvailable: 0,
     });
   });
+
+  it('should validate cover image type/size, upload image, attach imageUrl on create, and pass axe audit', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const uploadSpy = vi.spyOn(eventsApi, 'uploadEventImageApi').mockResolvedValueOnce({
+      id: '507f1f77bcf86cd799439011',
+      imageUrl: '/api/events/images/507f1f77bcf86cd799439011',
+      contentType: 'image/png',
+      sizeBytes: 120,
+    });
+    const created = makeEvent({
+      id: 'evt-img',
+      eventCode: 'MUM-IMG1',
+      imageUrl: '/api/events/images/507f1f77bcf86cd799439011',
+    });
+    const createSpy = vi.spyOn(eventsApi, 'createEventApi').mockResolvedValueOnce(created);
+
+    const { container } = renderEventFormModal({ event: null, now: fixedNow });
+
+    const fileInput = screen.getByLabelText(/cover image/i);
+    const badFile = new File(['<svg/>'], 'bad.svg', { type: 'image/svg+xml' });
+    await user.upload(fileInput, badFile);
+    expect(uploadSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/png, jpeg, or webp/i);
+
+    const hugeFile = new File([new Uint8Array(2 * 1024 * 1024 + 10)], 'huge.png', {
+      type: 'image/png',
+    });
+    await user.upload(fileInput, hugeFile);
+    expect(uploadSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/2 mb/i);
+
+    const validFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'poster.png', {
+      type: 'image/png',
+    });
+    await user.upload(fileInput, validFile);
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledWith(validFile);
+    });
+    expect(screen.getByRole('img', { name: /event cover preview/i })).toBeInTheDocument();
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+
+    await user.type(screen.getByLabelText(/event code/i), 'MUM-IMG1');
+    await user.type(screen.getByLabelText(/event name/i), 'Custom Poster Night');
+    await user.type(screen.getByLabelText(/venue/i), 'NCPA, Mumbai');
+    await user.type(screen.getByLabelText(/date and time/i), futureLocal);
+    await user.type(screen.getByLabelText(/ticket price/i), '900');
+    await user.type(screen.getByLabelText(/seats available/i), '50');
+    await user.click(screen.getByRole('button', { name: 'Create event' }));
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith({
+        eventCode: 'MUM-IMG1',
+        name: 'Custom Poster Night',
+        venue: 'NCPA, Mumbai',
+        category: 'concert',
+        dateTime: toUtcIsoFromLocal(futureLocal),
+        ticketPrice: 900,
+        seatsAvailable: 50,
+        imageUrl: '/api/events/images/507f1f77bcf86cd799439011',
+      });
+    });
+  });
+
+  it('should allow removing a custom cover image on Edit and send imageUrl null on PUT', async () => {
+    const user = userEvent.setup();
+    const existing = makeEvent({
+      imageUrl: '/api/events/images/507f1f77bcf86cd799439011',
+    });
+    const updated = makeEvent({ imageUrl: undefined });
+    const updateSpy = vi.spyOn(eventsApi, 'updateEventApi').mockResolvedValueOnce(updated);
+
+    renderEventFormModal({ event: existing, now: fixedNow });
+
+    expect(screen.getByRole('img', { name: /event cover preview/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /remove image/i }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(existing.id, { imageUrl: null });
+    });
+  });
 });

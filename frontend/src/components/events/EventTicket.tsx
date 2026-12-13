@@ -64,7 +64,7 @@ export function EventTicket({
   const lowStock = !buttonConfig.disabled && event.seatsAvailable >= 1 && event.seatsAvailable <= 10;
   const seatCountText =
     event.seatsAvailable === 1 ? '1 seat left' : `${event.seatsAvailable} seats left`;
-  const coverImage = getEventCoverImage(event.category);
+  const coverImage = getEventCoverImage(event.category, event.imageUrl);
   const categoryLabel = CATEGORY_LABELS[event.category];
 
   return (

@@ -34,8 +34,16 @@ export interface Event {
   dateTime: string;
   ticketPrice: number;
   seatsAvailable: number;
+  imageUrl?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface UploadedEventImage {
+  id: string;
+  imageUrl: string;
+  contentType: string;
+  sizeBytes: number;
 }
 
 export interface EventSummary {
@@ -93,6 +101,9 @@ export interface CreateEventPayload {
   dateTime: string;
   ticketPrice: number;
   seatsAvailable: number;
+  imageUrl?: string;
 }
 
-export type UpdateEventPayload = Partial<Omit<CreateEventPayload, 'seatsAvailable'>>;
+export type UpdateEventPayload = Partial<Omit<CreateEventPayload, 'seatsAvailable' | 'imageUrl'>> & {
+  imageUrl?: string | null;
+};
