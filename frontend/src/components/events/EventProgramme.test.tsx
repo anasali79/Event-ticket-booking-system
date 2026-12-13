@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Event } from '../../types/api';
 import { formatDateGroupLabel } from '../../utils/datetime';
@@ -20,7 +20,7 @@ function makeEvent(id: string, name: string, dateTime: string): Event {
 }
 
 describe('EventProgramme', () => {
-  it('should group events by Today, Tomorrow, and weekday+date while preserving API order inside each group', () => {
+  it('should render events directly in a 4-column horizontal grid without day group headings while preserving chronological API order', () => {
     const now = new Date('2026-12-20T05:00:00.000Z');
     const todayEvening = '2026-12-20T13:30:00.000Z';
     const todayNight = '2026-12-20T15:30:00.000Z';
@@ -34,25 +34,25 @@ describe('EventProgramme', () => {
       makeEvent('4', 'Winter Symphony Gala', laterDate),
     ];
 
-    render(<EventProgramme events={events} onBook={vi.fn()} now={now} />);
+    const { container } = render(<EventProgramme events={events} onBook={vi.fn()} now={now} />);
 
     const todayLabel = formatDateGroupLabel(todayEvening, { now });
     const tomorrowLabel = formatDateGroupLabel(tomorrow, { now });
     const laterLabel = formatDateGroupLabel(laterDate, { now });
 
-    expect(screen.getByRole('heading', { name: todayLabel })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: tomorrowLabel })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: laterLabel })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: todayLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: tomorrowLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: laterLabel })).not.toBeInTheDocument();
 
-    const todaySection = screen.getByRole('heading', { name: todayLabel }).closest('section');
-    expect(todaySection).not.toBeNull();
-    const grid = todaySection!.querySelector('.grid');
-    expect(grid).toHaveClass('grid-cols-1', 'lg:grid-cols-2', 'gap-4');
+    const grid = container.firstElementChild;
+    expect(grid).toHaveClass('grid', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-4', 'gap-4');
 
-    const todayHeadings = within(todaySection!).getAllByRole('heading', { level: 3 });
-    expect(todayHeadings.map((h) => h.textContent)).toEqual([
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
       'Morning Raga Session',
       'Midnight Percussion Collective',
+      'Deccan Design Conference',
+      'Winter Symphony Gala',
     ]);
   });
 });

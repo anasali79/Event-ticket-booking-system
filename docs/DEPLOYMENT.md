@@ -4,7 +4,7 @@ This guide describes how to deploy the **Event Ticket Booking System** to produc
 
 - **Database**: MongoDB Atlas (free **M0** shared cluster)
 - **Backend API**: Render Web Service (`backend/`, configured via [`render.yaml`](../render.yaml))
-- **Frontend SPA**: Vercel (`frontend/`, configured via [`frontend/vercel.json`](../frontend/vercel.json))
+- **Frontend SPA**: Vercel (`frontend/`, configured via [`frontend/vercel.json`](../frontend/vercel.json)) or Cloudflare (Pages / Workers Static Assets)
 
 Never commit real `.env` files, database credentials, JWT secrets, or admin passwords to Git.
 
@@ -70,7 +70,7 @@ The Express backend in `backend/` already includes production hardening in `back
 1. Push this repository to GitHub.
 2. In the [Render Dashboard](https://dashboard.render.com/), click **New + → Blueprint**.
 3. Connect your repository; Render automatically detects [`render.yaml`](../render.yaml) at the repository root.
-4. When prompted for `sync: false` secrets/environment variables, supply your production values from Sections 1 and 2 (temporarily set `CORS_ORIGIN` to `http://localhost:5173` or a placeholder HTTPS origin, then update it in Section 4 after Vercel assigns your URL).
+4. When prompted for `sync: false` secrets/environment variables, supply your production values from Sections 1 and 2 (temporarily set `CORS_ORIGIN` to `http://localhost:5173` or a placeholder HTTPS origin, then update it in Sections 4 or 5 after Vercel or Cloudflare assigns your URL).
 
 ### Option B: Manual Web Service Setup
 
@@ -96,7 +96,7 @@ If configuring manually in the Render Dashboard (**New + → Web Service**):
 | `JWT_SECRET` | `<64-char-hex-from-openssl-or-node>` | **Yes** | HS256 signing secret (minimum 32 characters). |
 | `JWT_EXPIRES_IN` | `1d` | No | Access token expiration window. |
 | `BCRYPT_ROUNDS` | `10` | No | Bcrypt salt rounds (valid range `4`–`31`; `10` balances security and free-tier CPU latency). |
-| `CORS_ORIGIN` | `https://<your-vercel-app>.vercel.app` | **Yes** (env-specific) | Comma-separated allow-list of permitted browser origins (no secret values). |
+| `CORS_ORIGIN` | `https://<your-vercel-app>.vercel.app` or `https://<your-project>.pages.dev` | **Yes** (env-specific) | Comma-separated allow-list of permitted browser origins (no secret values). |
 | `ADMIN_NAME` | `Box Office Admin` | **Yes** | Initial admin display name (`2`–`60` chars) used by `npm run seed:admin`. |
 | `ADMIN_EMAIL` | `admin@yourdomain.example` | **Yes** | Initial admin login email used by `npm run seed:admin`. |
 | `ADMIN_PASSWORD` | `<strong-admin-password>` | **Yes** | Initial admin password (`8`–`72` chars, at least 1 letter and 1 digit). |
@@ -192,24 +192,92 @@ Render's **Free** Web Service tier automatically spins down after **15 minutes o
 
 ---
 
-## 5. Post-Deploy Smoke-Test Checklist
+## 5. Frontend Deployment on Cloudflare
 
-Verify the live deployment end-to-end before sharing the demo URL:
+You can host the `frontend/` Vite SPA on Cloudflare either with **Cloudflare Pages** (zero extra config files needed) or **Cloudflare Workers (Static Assets)**.
+
+### Option A: Cloudflare Pages (Recommended for Static SPA)
+
+1. **Connect Git Repository**
+   - Sign in to the [Cloudflare Dashboard](https://dash.cloudflare.com/) and navigate to **Workers & Pages → Create → Pages** (or **Looking to deploy Pages? Get started**) → **Connect to Git**.
+   - Select your GitHub repository and choose the production branch (`main`).
+   - Under **Builds & deployments**, configure:
+     - **Root directory** (build base directory): `frontend`
+     - **Framework preset**: `React (Vite)` (or `None`)
+     - **Build command**: `npm run build` (`tsc --noEmit && vite build`; Cloudflare Pages runs `npm ci` automatically when `frontend/package-lock.json` is present)
+     - **Build output directory**: `dist`
+
+2. **Configure Environment Variables**
+   - In your Pages project under **Settings → Variables and Secrets** (configure for both **Production** and **Preview**), add:
+     - **Variable name**: `VITE_API_URL` → **Value**: `https://<your-render-app>.onrender.com/api`
+     - **Variable name**: `NODE_VERSION` → **Value**: `20` (ensures Node 20+ LTS for Vite 6, React 19, and React Router 7)
+   - Just like Vercel, Vite bakes `VITE_*` variables into the bundle at compile time. If you add or change `VITE_API_URL` after the initial deploy, trigger a new deployment (**Retry deployment** or push a commit).
+
+3. **SPA Deep-Link Routing**
+   - Because `frontend/public/` does not include a `404.html` file, Cloudflare Pages automatically applies SPA mode and serves `/index.html` (`200 OK`) when users refresh or open client-side routes directly (`/events`, `/my-bookings`, `/admin/events`, `/login`, `/register`).
+   - *(Optional)* If you later add custom error pages or want explicit redirect rules, create `frontend/public/_redirects` with:
+
+     ```text
+     /* /index.html 200
+     ```
+
+4. **Update Render `CORS_ORIGIN` to Include the Cloudflare Pages URL**
+   - Copy your deployed Cloudflare Pages URL (e.g., `https://<your-project>.pages.dev`, or your custom domain).
+   - In the Render Dashboard → Web Service → **Environment**, set `CORS_ORIGIN` to your Cloudflare origin (or comma-separate both if keeping Vercel live simultaneously):
+
+     ```text
+     https://<your-vercel-app>.vercel.app,https://<your-project>.pages.dev
+     ```
+
+   - Save changes on Render and wait for the service restart/redeploy to complete.
+
+### Option B: Cloudflare Workers (Static Assets / Wrangler)
+
+If you create a **Worker** instead of a Pages project (**Workers & Pages → Create → Workers → Import a repository**, or deploy locally with Wrangler):
+
+1. **Create `frontend/wrangler.jsonc`**
+   - Workers Static Assets require `not_found_handling` set to `"single-page-application"` so direct refreshes on React Router paths return `/index.html` instead of `404`:
+
+     ```jsonc
+     {
+       "name": "box-office-frontend",
+       "compatibility_date": "2026-12-13",
+       "assets": {
+         "directory": "./dist",
+         "not_found_handling": "single-page-application"
+       }
+     }
+     ```
+
+2. **Build & Deploy Settings**
+   - **Root directory**: `frontend`
+   - **Build command**: `npm run build`
+   - **Deploy command**: `npx wrangler deploy`
+   - Set `VITE_API_URL` = `https://<your-render-app>.onrender.com/api` in the Worker's build environment variables (or run `VITE_API_URL=https://<your-render-app>.onrender.com/api npm run build && npx wrangler deploy` locally after `npx wrangler login`).
+
+3. **Update Render `CORS_ORIGIN`**
+   - Add `https://<worker-name>.<subdomain>.workers.dev` (or your custom domain) to `CORS_ORIGIN` on Render and save.
+
+---
+
+## 6. Post-Deploy Smoke-Test Checklist
+
+Verify the live deployment end-to-end before sharing the demo URL (substitute `<your-frontend-domain>` with your Vercel `*.vercel.app` or Cloudflare `*.pages.dev` / `*.workers.dev` URL):
 
 - [ ] **Health Check (`GET /api/health`)**
   - Run `curl -i https://<your-render-app>.onrender.com/api/health` (allow up to ~60s if waking from a Render free-tier cold start).
   - Expect HTTP `200 OK` and JSON body `{"data":{"status":"ok"}}`.
 - [ ] **Register a Customer Account**
-  - Open `https://<your-vercel-app>.vercel.app/register`, create a new user account, and verify successful sign-in and redirect to `/` (Event Dashboard) with zero CORS errors in browser DevTools.
+  - Open `https://<your-frontend-domain>/register`, create a new user account, and verify successful sign-in and redirect to `/events` (Event Dashboard) with zero CORS errors in browser DevTools.
 - [ ] **Log In as Seeded Admin**
   - Log out, open `/login`, and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Verify the **Admin Console** navigation link is visible.
 - [ ] **Create an Event**
-  - Navigate to `/admin/events`, click **Create Event**, and publish an upcoming event with a future date/time, unique event code, positive seats, and ticket price. Verify it appears in the Admin table and on `/`.
+  - Navigate to `/admin/events`, click **Create Event**, and publish an upcoming event with a future date/time, unique event code, positive seats, and ticket price. Verify it appears in the Admin table and on `/events`.
 - [ ] **Book Tickets (Customer Flow)**
-  - Log in as the customer account, browse `/` (optionally test search/category filter), and book 1–2 tickets on the newly created event. Verify the booking confirmation and that `seatsAvailable` decreases accurately.
+  - Log in as the customer account, browse `/events` (optionally test search/category filter), and book 1–2 tickets on the newly created event. Verify the booking confirmation and that `seatsAvailable` decreases accurately.
 - [ ] **View My Bookings**
   - Navigate to `/my-bookings` and confirm the booking is listed with status `confirmed`, accurate ticket count, and correct total amount.
 - [ ] **Cancel Booking**
-  - Click **Cancel** on the booking in `/my-bookings` and confirm it transitions to `cancelled` and restores the seats on `/`.
+  - Click **Cancel** on the booking in `/my-bookings` and confirm it transitions to `cancelled` and restores the seats on `/events`.
 - [ ] **Deep-Link Refresh Check**
-  - While on `https://<your-vercel-app>.vercel.app/my-bookings`, refresh the browser (`F5` / `Ctrl+R`) and verify the page loads cleanly (HTTP `200` via `frontend/vercel.json` rewrite, no `404` error). Also verify `/admin/events` refresh while signed in as admin.
+  - While on `https://<your-frontend-domain>/my-bookings`, refresh the browser (`F5` / `Ctrl+R`) and verify the page loads cleanly (HTTP `200` via `frontend/vercel.json` on Vercel or Cloudflare SPA fallback, no `404` error). Also verify `/admin/events` refresh while signed in as admin.

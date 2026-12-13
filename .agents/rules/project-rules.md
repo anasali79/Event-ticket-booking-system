@@ -61,10 +61,10 @@ All responses: success `{ data: ... }`, error `{ error: { code, message, details
 Auth (public):
 - POST /api/auth/register { name, email, password } -> 201 { data: { user, token } }; 400 validation; 409 EMAIL_ALREADY_REGISTERED. Role is always 'user'; any role in the body is ignored.
 - POST /api/auth/login { email, password } -> 200 { data: { user, token } }; 401 INVALID_CREDENTIALS (same message for unknown email and wrong password).
-Events (every endpoint needs a valid token, else 401 UNAUTHORIZED; admin-only ones return 403 FORBIDDEN for role user):
+Events (read endpoints `GET /api/events` and `GET /api/events/search` are public so visitors can browse and filter the live schedule on `/`; mutating endpoints need a valid admin JWT, and `POST /api/events/:id/book` needs a valid user/admin JWT, else 401 UNAUTHORIZED; admin-only ones return 403 FORBIDDEN for role user):
 - POST /api/events [admin] { eventCode, name, venue, category, dateTime, ticketPrice, seatsAvailable } -> 201 { data: event }. dateTime must be in the future.
-- GET /api/events -> 200 { data: event[] } upcoming only (dateTime > now), ascending by dateTime.
-- GET /api/events/search?name=&venue=&category=&startDate=&endDate=&minPrice=&maxPrice= -> 200. name/venue: case-insensitive contains (escape regex characters). category: exact. startDate/endDate: inclusive ISO dates. minPrice/maxPrice: inclusive. All filters AND-ed. No date filter -> upcoming only. Invalid values, minPrice > maxPrice or startDate > endDate -> 400. Register this route BEFORE the /:id routes.
+- GET /api/events [public] -> 200 { data: event[] } upcoming only (dateTime > now), ascending by dateTime.
+- GET /api/events/search?name=&venue=&category=&startDate=&endDate=&minPrice=&maxPrice= [public] -> 200. name/venue: case-insensitive contains (escape regex characters). category: exact. startDate/endDate: inclusive ISO dates. minPrice/maxPrice: inclusive. All filters AND-ed. No date filter -> upcoming only. Invalid values, minPrice > maxPrice or startDate > endDate -> 400. Register this route BEFORE the /:id routes.
 - PUT /api/events/:id [admin] partial body of eventCode, name, venue, category, dateTime, ticketPrice -> 200. seatsAvailable in the body -> 400 (use add-seats). 404 EVENT_NOT_FOUND; 409 DUPLICATE_EVENT_CODE; malformed id -> 400.
 - DELETE /api/events/:id [admin] -> 204. 404 EVENT_NOT_FOUND; 409 EVENT_HAS_BOOKINGS when any booking exists.
 - POST /api/events/:id/add-seats [admin] { seats: integer 1-100000 } -> 200 { data: updatedEvent }.

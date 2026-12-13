@@ -70,20 +70,24 @@ describe('Events HTTP CRUD integration (real MongoDB)', () => {
   });
 
   describe('Authentication (401) and RBAC (403)', () => {
-    it('should return 401 UNAUTHORIZED for unauthenticated requests to all /api/events routes', async () => {
+    it('should allow public GET /api/events without token and return 401 UNAUTHORIZED for mutating event routes', async () => {
       const { app } = buildEventsTestApp();
 
       const getRes = await request(app).get('/api/events');
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.data).toEqual([]);
+
       const postRes = await request(app).post('/api/events').send(validPayload);
       const putRes = await request(app)
         .put(`/api/events/${missingObjectId}`)
         .send({ name: 'New' });
       const deleteRes = await request(app).delete(`/api/events/${missingObjectId}`);
-      const badTokenRes = await request(app)
-        .get('/api/events')
-        .set('Authorization', 'Bearer invalid.jwt.token');
+      const badTokenPostRes = await request(app)
+        .post('/api/events')
+        .set('Authorization', 'Bearer invalid.jwt.token')
+        .send(validPayload);
 
-      for (const res of [getRes, postRes, putRes, deleteRes, badTokenRes]) {
+      for (const res of [postRes, putRes, deleteRes, badTokenPostRes]) {
         expect(res.status).toBe(401);
         expect(res.body.error.code).toBe(ERROR_CODES.UNAUTHORIZED);
       }

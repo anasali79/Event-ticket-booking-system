@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookTicketsModal } from '../components/events/BookTicketsModal';
 import { EventProgramme } from '../components/events/EventProgramme';
+import { EventsSkeletonGrid } from '../components/events/EventsSkeletonGrid';
 import { SearchFilters } from '../components/events/SearchFilters';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useEvents } from '../hooks/useEvents';
@@ -14,31 +14,6 @@ import { filtersToSearchParams, parseSearchParamsToFilters } from '../utils/even
 
 export interface DashboardPageProps {
   now?: Date;
-}
-
-function EventsSkeletonGrid() {
-  return (
-    <div aria-busy="true" aria-label="Loading events" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {[0, 1, 2, 3].map((slot) => (
-        <div
-          key={slot}
-          className="hum-surface flex flex-col gap-3 rounded-ticket border border-rule p-5 sm:flex-row"
-        >
-          <div className="flex-1 space-y-3">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-          <div className="space-y-3 sm:w-48">
-            <Skeleton className="h-6 w-24" />
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-11 w-full" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 export function DashboardPage({ now }: DashboardPageProps) {

@@ -120,4 +120,32 @@ describe('SearchFilters', () => {
     await user.click(screen.getByRole('button', { name: /clear filters/i }));
     expect(onChange).toHaveBeenLastCalledWith({});
   });
+
+  it('should support quick category/day presets and interactive iOS calendar dialog with axe compliance', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    const { container } = render(<SearchFilters filters={{}} onChange={onChange} />);
+
+    await user.click(screen.getByRole('button', { name: 'Sports' }));
+    expect(onChange).toHaveBeenLastCalledWith({ category: 'sports' });
+
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    const todayCall = onChange.mock.calls.at(-1)?.[0] as { startDate?: string; endDate?: string };
+    expect(todayCall.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(todayCall.endDate).toBe(todayCall.startDate);
+
+    await user.click(screen.getByRole('button', { name: 'All days' }));
+    expect(onChange).toHaveBeenLastCalledWith({ category: 'sports' });
+
+    await user.click(screen.getByRole('button', { name: 'From calendar' }));
+    const calendarDialog = screen.getByRole('dialog', { name: 'Start date calendar' });
+    expect(calendarDialog).toBeInTheDocument();
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Start date calendar' })).not.toBeInTheDocument();
+  });
 });

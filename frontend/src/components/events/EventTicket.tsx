@@ -2,6 +2,7 @@ import type { Event } from '../../types/api';
 import { formatINR } from '../../utils/currency';
 import { formatDateTime, isPast } from '../../utils/datetime';
 import { CATEGORY_LABELS } from '../../utils/eventFilters';
+import { getEventCoverImage } from '../../utils/eventImages';
 import { Badge } from '../ui/Badge';
 import { Button, type ButtonVariant } from '../ui/Button';
 import { PerforatedTicket } from './PerforatedTicket';
@@ -10,6 +11,7 @@ export interface EventTicketProps {
   event: Event;
   onBook: (event: Event) => void;
   now?: Date;
+  headingAs?: 'h2' | 'h3';
 }
 
 interface BookButtonConfig {
@@ -46,7 +48,13 @@ function getBookButtonConfig(event: Event, now: Date): BookButtonConfig {
   };
 }
 
-export function EventTicket({ event, onBook, now = new Date() }: EventTicketProps) {
+export function EventTicket({
+  event,
+  onBook,
+  now = new Date(),
+  headingAs = 'h2',
+}: EventTicketProps) {
+  const HeadingTag = headingAs;
   const formatted = formatDateTime(event.dateTime);
   const timeText = formatted.timezoneName
     ? `${formatted.timeLabel} ${formatted.timezoneName}`
@@ -56,25 +64,42 @@ export function EventTicket({ event, onBook, now = new Date() }: EventTicketProp
   const lowStock = !buttonConfig.disabled && event.seatsAvailable >= 1 && event.seatsAvailable <= 10;
   const seatCountText =
     event.seatsAvailable === 1 ? '1 seat left' : `${event.seatsAvailable} seats left`;
+  const coverImage = getEventCoverImage(event.category);
+  const categoryLabel = CATEGORY_LABELS[event.category];
 
   return (
     <PerforatedTicket
-      className="transition-[border-color] duration-short ease-out hover:border-field-edge"
+      layout="vertical"
+      className="group transition-[border-color] duration-short ease-out hover:border-field-edge"
+      media={
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-paper-2">
+          <img
+            src={coverImage}
+            alt={`${categoryLabel} stage visual for ${event.name}`}
+            loading="lazy"
+            className="h-full w-full object-cover duration-short ease-snap group-hover:scale-[1.03] motion-safe:transition-transform motion-reduce:transition-none"
+          />
+        </div>
+      }
       main={
         <>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-muted">{CATEGORY_LABELS[event.category]}</span>
-            <span className="tabular-nums text-sm font-semibold tracking-[0.01em] text-ink">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold text-muted">{categoryLabel}</span>
+            <span className="tabular-nums text-xs font-semibold tracking-[0.01em] text-ink">
               {event.eventCode}
             </span>
           </div>
 
-          <h3 className="mt-2 font-display text-xl font-semibold text-ink">{event.name}</h3>
+          <HeadingTag className="mt-2 font-display text-xl font-semibold text-ink">
+            {event.name}
+          </HeadingTag>
 
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex gap-2">
               <dt className="shrink-0 text-muted">Venue:</dt>
-              <dd className="min-w-0 text-ink">{event.venue}</dd>
+              <dd className="min-w-0 truncate text-ink" title={event.venue}>
+                {event.venue}
+              </dd>
             </div>
             <div className="flex gap-2">
               <dt className="shrink-0 text-muted">Date:</dt>
@@ -89,7 +114,7 @@ export function EventTicket({ event, onBook, now = new Date() }: EventTicketProp
       }
       stub={
         <>
-          <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <p className="text-xs text-muted">Price</p>
               <p className="tabular-nums text-lg font-semibold text-ink">
@@ -97,7 +122,7 @@ export function EventTicket({ event, onBook, now = new Date() }: EventTicketProp
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <span className="tabular-nums text-sm text-ink">{seatCountText}</span>
               {lowStock ? <Badge tone="lowStock">Only {event.seatsAvailable} left</Badge> : null}
             </div>

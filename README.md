@@ -10,7 +10,7 @@ Box Office enables customers to browse upcoming live events in India, filter by 
 
 ### Customer Features
 - **Authentication**: Register (`role: 'user'` enforced server-side) and sign in with JWT Bearer authentication and rate-limited `/api/auth` endpoints.
-- **Upcoming Programme & Search**: View upcoming events sorted chronologically, grouped by date (`Today`, `Tomorrow`, weekday + date), and filter via debounced query-synced search (`name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, `maxPrice`).
+- **Upcoming Programme & Search**: View upcoming events sorted chronologically in a 4-column horizontal grid with stage cover artwork, filter via quick stage/day presets (`All days`, `Today`, `Tomorrow`, `This weekend`, `Next 7 days`), interactive iOS calendar date selection (`react-day-picker` + `date-fns`), and debounced URL-synced filters (`name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, `maxPrice`) directly on Home (`/`) and `/events`.
 - **Atomic Ticket Booking**: Book whole-number ticket counts (`>= 1` and `<= seatsAvailable`) with exact minor-unit (paise) INR totals, booking-time price snapshots, disabled states (`Sold out`, `Event started`), and instant seat updates.
 - **My Bookings & Cancellation**: View personal bookings newest-first with filter chips (`All`, `Confirmed`, `Cancelled`), `Void` state on cancelled tickets, and one-time owner-only cancellation before event start returning seats atomically.
 
@@ -21,13 +21,13 @@ Box Office enables customers to browse upcoming live events in India, filter by 
 
 ### UI & Accessibility Highlights
 - Hallmark **Hum** printed-ticket visual system (`#F7F5EC` grained cream paper, `#FCFBF6` card stock, `#F0EDE0` stub wash, `#F7D21A` pear primary CTA, `#0064BF` royal blue links/focus rings, `Chillax` 500/600 display/body type + `@fontsource/ibm-plex-sans` with `tabular-nums` for INR currency).
-- Public landing page (`/`) featuring a tilted interactive category/seat stepper card, sticky 4-step booking showcase, programme directory rack, dark dotted blueprint paper band, and smooth scroll-elevated sticky navbar.
+- Public landing page (`/`) featuring a tilted interactive category/seat stepper card, 60fps scroll-driven 4-moment workflow showcase, full 4-column filterable live events programme with category cover artwork and iOS date picker, dark dotted blueprint paper band, and smooth scroll-elevated sticky navbar.
 - Light and dark themes (`prefers-color-scheme` + persistent toggle), responsive layout (`320px`–`1440px`), keyboard focus-trapped modals, `prefers-reduced-motion` support, and `vitest-axe` accessibility coverage across pages and dialogs.
 
 ## Tech Stack
 
 - **Backend**: Node.js 20+ LTS, TypeScript (strict), Express 4, MongoDB + Mongoose 8, Zod, `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, `express-rate-limit`, `morgan`, Jest + `ts-jest` + Supertest, ESLint + Prettier.
-- **Frontend**: React 19, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router 7, Axios, `lucide-react`, `Chillax` (Fontshare) + `@fontsource/ibm-plex-sans`, Vitest + React Testing Library + `vitest-axe`, ESLint + Prettier.
+- **Frontend**: React 19, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router 7, Axios, `lucide-react`, `react-day-picker` + `date-fns`, `Chillax` (Fontshare) + `@fontsource/ibm-plex-sans`, Vitest + React Testing Library + `vitest-axe`, ESLint + Prettier.
 - **Database**: MongoDB 7 (local via Docker Compose or MongoDB Atlas).
 
 ## Architecture
@@ -161,20 +161,20 @@ npm run build           # Type-check and Vite production bundle
 
 Generated directly from Jest JSON/coverage output in [docs/TEST_REPORT.md](docs/TEST_REPORT.md) and Vitest V8 coverage:
 
-### Backend (`29/29` Suites, `222/222` Tests — `PASS`)
+### Backend (`29/29` Suites, `221/221` Tests — `PASS`)
 - **21 unit suites** (`FakeUserRepository`, `FakeEventRepository`, `FakeBookingRepository`, `FixedClock`) + **8 real MongoDB integration suites** (Supertest against `MONGODB_URI_TEST`).
 
 | Metric | Backend Coverage | Gate Threshold |
 | --- | --- | --- |
-| Statements | `100.00%` (669/669) | `>= 90%` |
+| Statements | `100.00%` (670/670) | `>= 90%` |
 | Branches | `100.00%` (247/247) | `>= 85%` |
 | Functions | `100.00%` (149/149) | `>= 90%` |
-| Lines | `100.00%` (665/665) | `>= 90%` |
+| Lines | `100.00%` (666/666) | `>= 90%` |
 
-### Frontend (`27/27` Test Files, `126/126` Tests — `PASS`)
-- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `Navbar`, and error pages.
-- **V8 Coverage**: `95.15%` Statements | `90.62%` Branches | `93.65%` Functions | `95.15%` Lines.
-- **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 59 source files.
+### Frontend (`27/27` Test Files, `128/128` Tests — `PASS`)
+- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `SearchFilters`/`IosDatePicker`, `Navbar`, and error pages.
+- **V8 Coverage**: `94.27%` Statements | `90.19%` Branches | `90.58%` Functions | `94.27%` Lines.
+- **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 61 source files.
 
 See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the full suite-by-suite breakdown.
 
@@ -214,8 +214,8 @@ All responses return `{ data: ... }` on success (or `204` on delete) and `{ erro
 | `POST /api/auth/register` | Public | Register customer (`role: "user"` forced) |
 | `POST /api/auth/login` | Public | Authenticate and return user + JWT |
 | `POST /api/events` | JWT + `admin` | Create upcoming event (unique `eventCode`) |
-| `GET /api/events` | JWT | List upcoming events ascending by `dateTime` |
-| `GET /api/events/search` | JWT | Filter by `name`, `venue`, `category`, dates, prices |
+| `GET /api/events` | Public | List upcoming events ascending by `dateTime` |
+| `GET /api/events/search` | Public | Filter by `name`, `venue`, `category`, dates, prices |
 | `PUT /api/events/:id` | JWT + `admin` | Partial update (`seatsAvailable` rejected) |
 | `DELETE /api/events/:id` | JWT + `admin` | Delete event (blocked with `409` if bookings exist) |
 | `POST /api/events/:id/add-seats` | JWT + `admin` | Atomically increment `seatsAvailable` (cap `100,000`) |
@@ -226,7 +226,7 @@ All responses return `{ data: ... }` on success (or `204` on delete) and `{ erro
 ## Business Rules and Design Decisions
 
 1. **Admin Provisioning**: Public registration always assigns `role: 'user'` (ignoring any `role` in the request body). Admins are provisioned solely via `npm run seed:admin` from environment variables.
-2. **Protected Events Surface**: Every `/api/events` endpoint requires a valid Bearer JWT; mutating event/seat routes additionally require `role: 'admin'`.
+2. **Public Event Reads, Protected Writes & Bookings**: `GET /api/events` and `GET /api/events/search` are publicly readable so guests can inspect and filter upcoming live events on Home (`/`); `POST /api/events/:id/book` and `/api/bookings/*` require a valid Bearer JWT, and event mutation endpoints require `role: 'admin'`.
 3. **Upcoming Default Listing**: `GET /api/events` returns only events with `dateTime > now`, sorted ascending, including sold-out events (`seatsAvailable === 0`).
 4. **Search Semantics**: When `startDate` and `endDate` are omitted, `GET /api/events/search` restricts results to upcoming events (`dateTime > now`). Supplying a date filter allows searching past events within that range. Regex metacharacters in `name`/`venue` are escaped literally, object-style query injection is rejected (`400`), and all filters combine with `AND`.
 5. **Normalized Event Codes**: `eventCode` is trimmed, uppercased (`^[A-Z0-9-]{3,20}$`), and enforced via a MongoDB unique index (`409 DUPLICATE_EVENT_CODE`).
@@ -240,9 +240,55 @@ All responses return `{ data: ... }` on success (or `204` on delete) and `{ erro
 13. **Localization & Formatting**: API and MongoDB persist UTC ISO-8601 timestamps; the frontend displays user-local times with timezone abbreviations and formats currency in INR (`en-IN`, `₹` / `Free`).
 14. **Real Database Testing**: Service unit tests use fake repositories and `FixedClock`; all 8 integration suites run against a real MongoDB instance (`MONGODB_URI_TEST`) — never `mongodb-memory-server`.
 
+## Deployment
+
+Full production setup for MongoDB Atlas, Render, Vercel, and Cloudflare is documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Backend & Database
+- Provision a free MongoDB Atlas M0 cluster and deploy `backend/` to Render using [render.yaml](render.yaml) (`Root Directory`: `backend`, `Build Command`: `npm ci --include=dev && npm run build`, `Start Command`: `npm start`, `Health Check Path`: `/api/health`).
+- Run `npm run seed:admin` once against your production `MONGODB_URI` to create the initial admin user.
+
+### Frontend on Vercel
+1. In the [Vercel Dashboard](https://vercel.com/new), import this GitHub repository and set **Root Directory** to `frontend`.
+2. Keep **Framework Preset** as `Vite`, **Install Command** `npm ci`, **Build Command** `npm run build` (`tsc --noEmit && vite build`), and **Output Directory** `dist`.
+3. Under **Project Settings → Environment Variables**, add `VITE_API_URL` = `https://<your-render-app>.onrender.com/api` (include `/api`, omit any trailing slash) and deploy (or redeploy if added later, since Vite embeds `VITE_*` variables at build time).
+4. Client-side deep-link routing (`/events`, `/my-bookings`, `/admin/events`, `/login`, `/register`) is configured via [frontend/vercel.json](frontend/vercel.json).
+5. On Render, set `CORS_ORIGIN` to your deployed origin `https://<your-vercel-app>.vercel.app`.
+
+### Frontend on Cloudflare
+
+#### Option A: Cloudflare Pages (Recommended for Static SPA)
+1. In the [Cloudflare Dashboard](https://dash.cloudflare.com/), go to **Workers & Pages → Create → Pages** (or **Looking to deploy Pages? Get started**) → **Connect to Git**, and select your repository.
+2. Under **Builds & deployments** configure:
+   - **Root directory** (build base directory): `frontend`
+   - **Framework preset**: `React (Vite)` (or `None`)
+   - **Build command**: `npm run build` (Cloudflare Pages installs dependencies automatically from `frontend/package-lock.json`)
+   - **Build output directory**: `dist`
+3. Under **Settings → Variables and Secrets** (for both **Production** and **Preview**), add:
+   - `VITE_API_URL` = `https://<your-render-app>.onrender.com/api` (include `/api`, omit any trailing slash; trigger a new deployment if added after the first build)
+   - `NODE_VERSION` = `20` (ensures Node 20+ LTS for Vite 6, React 19, and React Router 7)
+4. **SPA Deep-Link Routing**: Because `frontend/public/` has no `404.html`, Cloudflare Pages automatically serves `/index.html` (`200 OK`) for unknown routes such as `/events`, `/my-bookings`, `/admin/events`, `/login`, and `/register`. *(Optional: add `frontend/public/_redirects` containing `/* /index.html 200` for explicit redirect control.)*
+5. On Render, update `CORS_ORIGIN` to include `https://<your-project>.pages.dev` (comma-separated if hosting on multiple origins, e.g. `https://<your-vercel-app>.vercel.app,https://<your-project>.pages.dev`).
+
+#### Option B: Cloudflare Workers (Static Assets / Wrangler)
+1. If deploying via **Workers & Pages → Create → Workers → Import a repository** or Wrangler CLI from `frontend/`:
+   - Set **Root directory** to `frontend`, **Build command** to `npm run build`, and **Deploy command** to `npx wrangler deploy` (with `VITE_API_URL` set in build variables).
+2. Add `frontend/wrangler.jsonc` so Worker asset serving falls back to `index.html` for React Router deep links instead of returning `404`:
+   ```jsonc
+   {
+     "name": "box-office-frontend",
+     "compatibility_date": "2026-12-13",
+     "assets": {
+       "directory": "./dist",
+       "not_found_handling": "single-page-application"
+     }
+   }
+   ```
+3. On Render, update `CORS_ORIGIN` to include your deployed Worker origin `https://<worker-name>.<subdomain>.workers.dev`.
+
 ## Live Demo
 
-- **Frontend URL**: *[Add deployed Vercel URL after following docs/DEPLOYMENT.md]*
+- **Frontend URL**: *[Add deployed Vercel or Cloudflare URL after following the deployment steps above / docs/DEPLOYMENT.md]*
 - **Backend API URL**: *[Add deployed Render URL after following docs/DEPLOYMENT.md]*
 - **Demo Credentials**: *[Add seeded demo user / admin credentials after deployment]*
 - **Deployment Guide**: See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [render.yaml](render.yaml) / [frontend/vercel.json](frontend/vercel.json).

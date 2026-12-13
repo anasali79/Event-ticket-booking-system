@@ -188,7 +188,7 @@ curl -X POST http://localhost:5000/api/events \
 
 Lists all upcoming events (`dateTime > now`), ordered ascending by `dateTime`, including sold-out events (`seatsAvailable === 0`).
 
-- **Auth / Role**: Authenticated (`user` or `admin`)
+- **Auth / Role**: Public (no token required)
 - **Success**: `200 OK`
 
 ```json
@@ -210,12 +210,10 @@ Lists all upcoming events (`dateTime > now`), ordered ascending by `dateTime`, i
 }
 ```
 
-- **Error Codes**: `401 UNAUTHORIZED`
 - **cURL**:
 
 ```bash
-curl -s http://localhost:5000/api/events \
-  -H "Authorization: Bearer $TOKEN"
+curl -s http://localhost:5000/api/events
 ```
 
 ---
@@ -224,7 +222,7 @@ curl -s http://localhost:5000/api/events \
 
 Searches events using optional AND-combined filters, sorted ascending by `dateTime`. When neither `startDate` nor `endDate` is provided, results default to upcoming events (`dateTime > now`).
 
-- **Auth / Role**: Authenticated (`user` or `admin`)
+- **Auth / Role**: Public (no token required)
 - **Query Parameters** (all optional; empty strings ignored):
   - `name` (`string`): Case-insensitive literal substring match on `name` (regex characters escaped).
   - `venue` (`string`): Case-insensitive literal substring match on `venue` (regex characters escaped).
@@ -236,12 +234,10 @@ Searches events using optional AND-combined filters, sorted ascending by `dateTi
 - **Success**: `200 OK` (`{ "data": Event[] }`)
 - **Error Codes**:
   - `400 VALIDATION_ERROR`: Invalid query types/values, `startDate > endDate`, `minPrice > maxPrice`, or array/object query injection.
-  - `401 UNAUTHORIZED`
 - **cURL**:
 
 ```bash
-curl -s "http://localhost:5000/api/events/search?category=concert&minPrice=500&maxPrice=2000&startDate=2026-12-25" \
-  -H "Authorization: Bearer $TOKEN"
+curl -s "http://localhost:5000/api/events/search?category=concert&minPrice=500&maxPrice=2000&startDate=2026-12-25"
 ```
 
 ---

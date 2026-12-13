@@ -42,6 +42,10 @@ describe('EventTicket', () => {
     expect(screen.getByText(new RegExp(formatted.timezoneName))).toBeInTheDocument();
     expect(screen.getByText('₹1,450.00')).toBeInTheDocument();
     expect(screen.getByText('25 seats left')).toBeInTheDocument();
+    const coverImg = screen.getByRole('img', {
+      name: `Concert stage visual for ${event.name}`,
+    });
+    expect(coverImg).toHaveAttribute('src');
     expect(container.textContent).not.toContain('·');
   });
 

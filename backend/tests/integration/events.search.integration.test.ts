@@ -138,24 +138,11 @@ describe('GET /api/events/search integration (real MongoDB)', () => {
     await teardownTestDatabase();
   });
 
-  it('should return 401 UNAUTHORIZED without a token or with an invalid token', async () => {
-    const { app } = buildSearchTestApp();
-
-    const missingRes = await request(app).get('/api/events/search');
-    const badRes = await request(app)
-      .get('/api/events/search')
-      .set('Authorization', 'Bearer malformed.token');
-
-    for (const res of [missingRes, badRes]) {
-      expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe(ERROR_CODES.UNAUTHORIZED);
-    }
-  });
-
-  it('should mount /search before /:id and allow both user and admin roles', async () => {
+  it('should allow public GET /api/events/search without a token and mount /search before /:id for guests, users, and admins', async () => {
     const { app, userToken, adminToken } = buildSearchTestApp();
     await seedSearchCatalog();
 
+    const guestRes = await request(app).get('/api/events/search');
     const userRes = await request(app)
       .get('/api/events/search')
       .set('Authorization', `Bearer ${userToken}`);
@@ -163,9 +150,10 @@ describe('GET /api/events/search integration (real MongoDB)', () => {
       .get('/api/events/search')
       .set('Authorization', `Bearer ${adminToken}`);
 
+    expect(guestRes.status).toBe(200);
     expect(userRes.status).toBe(200);
     expect(adminRes.status).toBe(200);
-    expect(userRes.body.data.map((e: { eventCode: string }) => e.eventCode)).toEqual([
+    expect(guestRes.body.data.map((e: { eventCode: string }) => e.eventCode)).toEqual([
       'FUT-SOLDOUT',
       'FUT-CONF-DEC25A',
       'FUT-CONF-DEC25B',

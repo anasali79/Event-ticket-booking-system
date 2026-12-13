@@ -1,12 +1,35 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import * as eventsApi from '../api/events';
+import { ToastProvider } from '../components/ui/Toast';
 import { AuthContext, type AuthContextValue } from '../context/authContextStore';
+import type { Event } from '../types/api';
 import { HomePage } from './HomePage';
 
-function renderHomePage(isAuthenticated: boolean) {
+function makeEvent(overrides: Partial<Event> = {}): Event {
+  return {
+    id: 'evt-1',
+    eventCode: 'NH7-PUNE26',
+    name: 'NH7 Weekender Live',
+    venue: 'Mahalaxmi Lawns, Pune',
+    category: 'concert',
+    dateTime: '2026-12-24T13:30:00.000Z',
+    ticketPrice: 2499,
+    seatsAvailable: 18,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function renderHomePage(
+  isAuthenticated: boolean,
+  initialEntry = '/',
+  now = new Date('2026-12-19T05:00:00.000Z'),
+) {
   const authValue: AuthContextValue = {
     user: isAuthenticated
       ? {
@@ -26,16 +49,38 @@ function renderHomePage(isAuthenticated: boolean) {
   };
 
   return render(
-    <AuthContext.Provider value={authValue}>
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <ToastProvider>
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <Routes>
+            <Route path="/" element={<HomePage now={now} />} />
+            <Route path="/login" element={<div>Login Page Target</div>} />
+            <Route path="/events" element={<div>Events Page Target</div>} />
+            <Route path="/register" element={<div>Register Page Target</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </ToastProvider>,
   );
 }
 
 describe('HomePage', () => {
-  it('should render Sprout/Hum layout bands, category links to /events, and pass axe audit for guests', async () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should render Sprout/Hum bands, live 4-column events catalogue with cover artwork and filters, and pass axe audit for guests', async () => {
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([
+      makeEvent({ id: 'evt-1', name: 'NH7 Weekender Live', category: 'concert' }),
+      makeEvent({
+        id: 'evt-2',
+        eventCode: 'REACT-26',
+        name: 'React India Summit',
+        venue: 'Nehru Centre, Mumbai',
+        category: 'conference',
+      }),
+    ]);
+
     const { container } = renderHomePage(false);
 
     expect(document.title).toBe('Home | Box Office');
@@ -51,24 +96,19 @@ describe('HomePage', () => {
       'href',
       '#four-moments',
     );
-    expect(screen.getByRole('link', { name: 'Browse events' })).toHaveAttribute(
-      'href',
-      '/events',
-    );
+    expect(screen.getByRole('link', { name: 'Browse events' })).toHaveAttribute('href', '/events');
 
-    const categoryHrefs = new Set(
-      Array.from(container.querySelectorAll('a[href^="/events?category="]')).map((el) =>
-        el.getAttribute('href'),
-      ),
-    );
-    expect(categoryHrefs).toEqual(
-      new Set([
-        '/events?category=concert',
-        '/events?category=conference',
-        '/events?category=sports',
-        '/events?category=theatre',
-      ]),
-    );
+    await waitFor(() => {
+      expect(screen.getByText('2 events')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { level: 3, name: 'NH7 Weekender Live' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'React India Summit' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Concert stage visual for NH7 Weekender Live' }),
+    ).toBeInTheDocument();
+
+    const grid = container.querySelector('[aria-label="Events programme"]');
+    expect(grid).toHaveClass('grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-4');
 
     expect(screen.queryByText('Live INR pricing')).not.toBeInTheDocument();
     expect(screen.queryByText('Zero overselling')).not.toBeInTheDocument();
@@ -79,11 +119,47 @@ describe('HomePage', () => {
     expect(results).toHaveNoViolations();
   });
 
+  it('should filter live events on HomePage when category or day presets are clicked and prompt guests to sign in on Book', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([makeEvent({ name: 'NH7 Concert Show' })]);
+    const searchSpy = vi
+      .spyOn(eventsApi, 'searchEventsApi')
+      .mockResolvedValue([makeEvent({ id: 'evt-sports', name: 'Bengaluru Derby', category: 'sports' })]);
+
+    const { unmount } = renderHomePage(false);
+
+    await screen.findByRole('heading', { level: 3, name: 'NH7 Concert Show' });
+    await user.click(screen.getByRole('button', { name: 'Book tickets' }));
+    expect(screen.getByText('Login Page Target')).toBeInTheDocument();
+    unmount();
+
+    // Verify category filtering calls searchEventsApi cleanly when signed in
+    vi.restoreAllMocks();
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([makeEvent({ name: 'NH7 Concert Show' })]);
+    const searchMock = vi
+      .spyOn(eventsApi, 'searchEventsApi')
+      .mockResolvedValue([makeEvent({ id: 'evt-sports', name: 'Bengaluru Derby', category: 'sports' })]);
+
+    renderHomePage(true);
+    await screen.findByRole('heading', { level: 3, name: 'NH7 Concert Show' });
+    const filterForm = screen.getByRole('form', { name: 'Filter events' });
+    await user.click(within(filterForm).getByRole('button', { name: 'Sports' }));
+
+    await waitFor(() => {
+      expect(searchMock).toHaveBeenCalledWith({ category: 'sports' });
+    });
+    expect(await screen.findByRole('heading', { level: 3, name: 'Bengaluru Derby' })).toBeInTheDocument();
+    expect(searchSpy).toBeDefined();
+  });
+
   it('should update interactive tile card when switching category and stepping seats', async () => {
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([]);
     const user = userEvent.setup();
     renderHomePage(false);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'NH7 Weekender Stage' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'NH7 Weekender Stage' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Total for 2 tickets')).toBeInTheDocument();
 
     const increaseBtn = screen.getByRole('button', { name: /increase sample ticket count/i });
@@ -98,12 +174,15 @@ describe('HomePage', () => {
     expect(screen.getByText('Total for 1 ticket')).toBeInTheDocument();
     expect(decreaseBtn).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'Conference' }));
-    expect(screen.getByRole('heading', { level: 2, name: 'React India Summit' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Conference' })[0]!);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'React India Summit' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Total for 1 ticket')).toBeInTheDocument();
   });
 
   it('should switch four booking moments smoothly in both left card and right text via tabs, scroll progression, and dark band tiers', async () => {
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([]);
     const user = userEvent.setup();
     const { container } = renderHomePage(false);
 
@@ -118,7 +197,6 @@ describe('HomePage', () => {
     expect(rightSecond).toHaveAttribute('aria-hidden', 'true');
     expect(leftSecond).toHaveAttribute('aria-hidden', 'true');
 
-    // Simulate desktop scroll across Band 2 (#four-moments) toward Step 2 (~1/3 of track)
     const section = container.querySelector('#four-moments') as HTMLElement;
     Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
@@ -163,6 +241,7 @@ describe('HomePage', () => {
   });
 
   it('should render authenticated CTAs to /events and /my-bookings when signed in', () => {
+    vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([]);
     renderHomePage(true);
 
     expect(screen.getAllByRole('link', { name: 'Browse events' })[0]).toHaveAttribute(

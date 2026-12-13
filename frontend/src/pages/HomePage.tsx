@@ -1,12 +1,24 @@
 import { Drama, Mic, Minus, Music, Plus, Ticket, Trophy } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { BookTicketsModal } from '../components/events/BookTicketsModal';
+import { EventProgramme } from '../components/events/EventProgramme';
+import { EventsSkeletonGrid } from '../components/events/EventsSkeletonGrid';
+import { SearchFilters } from '../components/events/SearchFilters';
 import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import type { EventCategory } from '../types/api';
+import { useEvents } from '../hooks/useEvents';
+import { useToast } from '../hooks/useToast';
+import type { Event, EventCategory, EventSearchParams } from '../types/api';
 import { calculateTotalINR, formatINR } from '../utils/currency';
-import { CATEGORY_LABELS } from '../utils/eventFilters';
+import {
+  CATEGORY_LABELS,
+  filtersToSearchParams,
+  parseSearchParamsToFilters,
+} from '../utils/eventFilters';
 
 interface StageSample {
   category: Exclude<EventCategory, 'other'>;
@@ -145,23 +157,6 @@ const BOOKING_MOMENTS: readonly BookingMoment[] = [
   },
 ];
 
-interface ProgrammeSlot {
-  name: string;
-  venue: string;
-  category: Exclude<EventCategory, 'other'>;
-}
-
-const PROGRAMME_RACK: readonly ProgrammeSlot[] = [
-  { name: 'NH7 Stage', venue: 'Pune', category: 'concert' },
-  { name: 'React Summit', venue: 'Mumbai', category: 'conference' },
-  { name: 'BLR Derby', venue: 'Bengaluru', category: 'sports' },
-  { name: 'Prithvi Play', venue: 'Mumbai', category: 'theatre' },
-  { name: 'Delhi Jazz', venue: 'New Delhi', category: 'concert' },
-  { name: 'Cloud Forum', venue: 'Hyderabad', category: 'conference' },
-  { name: 'Chennai Open', venue: 'Chennai', category: 'sports' },
-  { name: 'NCPA Drama', venue: 'Mumbai', category: 'theatre' },
-];
-
 interface PassTier {
   id: string;
   label: string;
@@ -190,9 +185,59 @@ const PASS_TIERS: readonly PassTier[] = [
   },
 ];
 
-export function HomePage() {
+export interface HomePageProps {
+  now?: Date;
+}
+
+export function HomePage({ now }: HomePageProps = {}) {
   useDocumentTitle('Home');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const filters = useMemo(() => parseSearchParamsToFilters(searchParams), [searchParams]);
+  const { events, isLoading, error, hasFilters, retry, refresh, decrementEventSeats } =
+    useEvents(filters);
+  const [bookingEventId, setBookingEventId] = useState<string | null>(null);
+  const [bookingEventSnapshot, setBookingEventSnapshot] = useState<Event | null>(null);
+
+  const activeBookingEvent = useMemo(() => {
+    if (!bookingEventId) {
+      return null;
+    }
+    return events.find((item) => item.id === bookingEventId) ?? bookingEventSnapshot;
+  }, [bookingEventId, events, bookingEventSnapshot]);
+
+  const handleFiltersChange = useCallback(
+    (nextFilters: EventSearchParams) => {
+      setSearchParams(filtersToSearchParams(nextFilters), { replace: true });
+    },
+    [setSearchParams],
+  );
+
+  const handleClearFilters = useCallback(() => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+  }, [setSearchParams]);
+
+  const handleOpenBooking = useCallback(
+    (event: Event) => {
+      if (!isAuthenticated) {
+        showToast('Sign in to reserve seats', 'info');
+        navigate('/login', { state: { from: location } });
+        return;
+      }
+      setBookingEventId(event.id);
+      setBookingEventSnapshot(event);
+    },
+    [isAuthenticated, location, navigate, showToast],
+  );
+
+  const handleCloseBooking = useCallback(() => {
+    setBookingEventId(null);
+    setBookingEventSnapshot(null);
+  }, []);
 
   const [selectedCategory, setSelectedCategory] = useState<Exclude<EventCategory, 'other'>>('concert');
   const [sampleTickets, setSampleTickets] = useState(2);
@@ -604,78 +649,80 @@ export function HomePage() {
       </section>
 
       <section aria-labelledby="programme-grid-heading" className="py-16 sm:py-24">
-        <div className="mx-auto grid max-w-container grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <h2
-              id="programme-grid-heading"
-              className="font-display text-section font-semibold text-ink"
-            >
-              Explore every stage.
-            </h2>
-            <p className="mt-4 text-base text-ink-2">
-              Jump directly into a category filter or inspect the entire chronological schedule in
-              the events dashboard.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              {STAGE_SAMPLES.map((item) => (
-                <Link
-                  key={item.category}
-                  to={`/events?category=${item.category}`}
-                  className="inline-flex min-h-[44px] items-center rounded-control border border-field-edge bg-stock px-3.5 py-2 text-sm font-semibold text-ink transition-colors duration-micro ease-out hover:bg-stub focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px"
-                >
-                  {CATEGORY_LABELS[item.category]}
-                </Link>
-              ))}
-              <Link
-                to="/events"
-                className="inline-flex min-h-[44px] items-center rounded-control bg-ink px-4 py-2 text-sm font-semibold text-paper transition-opacity duration-micro ease-out hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px"
+        <div className="mx-auto flex max-w-container flex-col gap-6 px-4 sm:px-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2
+                id="programme-grid-heading"
+                className="font-display text-section font-semibold text-ink"
               >
-                Browse events
-              </Link>
+                Explore every stage.
+              </h2>
+              <p className="mt-2 text-base text-ink-2">
+                Search upcoming Indian events by name, venue, stage category, day preset, or INR
+                price range.
+              </p>
             </div>
+            <Link
+              to="/events"
+              className="hum-btn hum-btn-secondary inline-flex min-h-[44px] items-center self-start bg-stock px-4 py-2 text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-px sm:self-auto"
+            >
+              Browse events
+            </Link>
           </div>
 
-          <div className="lg:col-span-7">
-            <div className="hum-surface overflow-hidden rounded-card border border-rule">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-6 pt-6">
-                <h3 className="font-display text-xl font-semibold text-ink">Stage programme</h3>
-                <span className="text-xs font-semibold text-muted">4 live categories</span>
-              </div>
+          <SearchFilters filters={filters} onChange={handleFiltersChange} />
 
-              <div className="mt-5 grid grid-cols-2 gap-3 px-6 pb-6 sm:grid-cols-4">
-                {PROGRAMME_RACK.map((slot) => {
-                  const stageMeta = STAGE_SAMPLES.find((item) => item.category === slot.category);
-                  return (
+          {isLoading ? (
+            <EventsSkeletonGrid />
+          ) : error ? (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-4 rounded-ticket border border-cancelled-border bg-cancelled-bg p-5"
+            >
+              <p className="text-base font-semibold text-cancelled">{error}</p>
+              <Button variant="secondary" onClick={retry}>
+                Retry
+              </Button>
+            </div>
+          ) : events.length === 0 ? (
+            hasFilters ? (
+              <EmptyState
+                title="No events match these filters."
+                action={
+                  <Button variant="secondary" onClick={handleClearFilters}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                title="No upcoming events are listed right now."
+                action={
+                  isAdmin ? (
                     <Link
-                      key={slot.name}
-                      to={`/events?category=${slot.category}`}
-                      className="group flex flex-col justify-between gap-3 rounded-stock border border-rule bg-paper p-3.5 duration-micro ease-out hover:-translate-y-0.5 hover:border-field-edge focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:translate-y-0 motion-safe:transition-transform motion-reduce:transition-none"
+                      to="/admin/events"
+                      className="hum-btn hum-btn-secondary inline-flex min-h-[44px] items-center bg-stock px-4 py-2 text-base font-semibold text-ink"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`h-2.5 w-2.5 rounded-full ${stageMeta?.dotClass ?? 'bg-accent'}`}
-                          aria-hidden="true"
-                        />
-                        <span className="text-xs font-medium text-muted">
-                          {CATEGORY_LABELS[slot.category]}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="font-display text-sm font-semibold text-ink group-hover:text-accent-2">
-                          {slot.name}
-                        </p>
-                        <p className="text-xs text-muted">{slot.venue}</p>
-                      </div>
+                      Create event
                     </Link>
-                  );
-                })}
-              </div>
-
-              <div className="border-t-4 border-mint-deep bg-hill-1 px-6 py-3 text-right text-xs font-semibold text-accent-ink">
-                All prices in INR
-              </div>
-            </div>
-          </div>
+                  ) : undefined
+                }
+              />
+            )
+          ) : (
+            <>
+              <p className="tabular-nums text-sm font-semibold text-muted" aria-live="polite">
+                {events.length === 1 ? '1 event' : `${events.length} events`}
+              </p>
+              <EventProgramme
+                events={events}
+                onBook={handleOpenBooking}
+                now={now}
+                headingLevel="h3"
+              />
+            </>
+          )}
         </div>
       </section>
 
@@ -844,6 +891,13 @@ export function HomePage() {
         </div>
         <div className="h-5 border-t-4 border-mint-deep bg-mint/55" />
       </section>
+
+      <BookTicketsModal
+        event={activeBookingEvent}
+        onClose={handleCloseBooking}
+        onBooked={decrementEventSeats}
+        onRefresh={refresh}
+      />
     </div>
   );
 }

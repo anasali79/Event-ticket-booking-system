@@ -392,6 +392,33 @@
   .animate-ticket-float {
     animation: ticket-float var(--dur-long) var(--ease-snap) both;
   }
+
+  .ios-calendar-popover {
+    background-color: var(--color-stock);
+    background-image: var(--grain), var(--fibre);
+    color: var(--color-ink);
+    box-shadow:
+      0 0 0 1px var(--color-rule),
+      var(--shadow-card);
+  }
+
+  .ios-calendar-popover .rdp-root {
+    --rdp-accent-color: var(--color-ink);
+    --rdp-accent-background-color: var(--color-paper-2);
+    --rdp-today-color: var(--color-accent-2);
+    --rdp-day-height: 40px;
+    --rdp-day-width: 40px;
+    --rdp-day_button-height: 38px;
+    --rdp-day_button-width: 38px;
+    --rdp-day_button-border-radius: 999px;
+    font-family: var(--font-body);
+  }
+
+  .ios-calendar-popover .rdp-selected .rdp-day_button {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+    font-weight: 600;
+  }
 }
 
 @keyframes nav-drawer {

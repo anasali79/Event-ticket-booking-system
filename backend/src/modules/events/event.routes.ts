@@ -14,8 +14,8 @@ import {
 } from './event.validators';
 
 /**
- * Builds the `/api/events` router enforcing JWT authentication on all routes
- * and `'admin'` RBAC authorization on mutating endpoints.
+ * Builds the `/api/events` router allowing public read/search (`GET /`, `GET /search`)
+ * while enforcing JWT authentication and `'admin'` RBAC on mutating event endpoints.
  *
  * @param eventService - Application service enforcing event domain rules.
  * @param tokenService - JWT verifier injected into `authenticate`.
@@ -24,27 +24,30 @@ import {
 export function createEventsRouter(eventService: EventService, tokenService: TokenService): Router {
   const router = Router();
   const controller = new EventController(eventService);
-
-  router.use(authenticate(tokenService));
+  const requireAuth = authenticate(tokenService);
+  const requireAdmin = authorize('admin');
 
   router.get('/', asyncHandler(controller.listUpcoming));
   router.get('/search', validateQuery(eventSearchQuerySchema), asyncHandler(controller.search));
   router.post(
     '/',
-    authorize('admin'),
+    requireAuth,
+    requireAdmin,
     validateBody(createEventSchema),
     asyncHandler(controller.create),
   );
   router.put(
     '/:id',
-    authorize('admin'),
+    requireAuth,
+    requireAdmin,
     validateBody(updateEventSchema),
     asyncHandler(controller.update),
   );
-  router.delete('/:id', authorize('admin'), asyncHandler(controller.remove));
+  router.delete('/:id', requireAuth, requireAdmin, asyncHandler(controller.remove));
   router.post(
     '/:id/add-seats',
-    authorize('admin'),
+    requireAuth,
+    requireAdmin,
     validateBody(addSeatsSchema),
     asyncHandler(controller.addSeats),
   );
