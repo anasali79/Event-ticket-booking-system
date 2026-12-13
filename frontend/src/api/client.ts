@@ -1,6 +1,8 @@
 import axios, { type AxiosAdapter, type AxiosInstance, isAxiosError } from 'axios';
 import { clearSession, getToken } from '../utils/storage';
 
+const DEFAULT_API_BASE_URL = 'http://localhost:5000/api';
+
 let unauthorizedHandler: (() => void) | null = null;
 
 /**
@@ -8,6 +10,17 @@ let unauthorizedHandler: (() => void) | null = null;
  */
 export function registerUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
+}
+
+/**
+ * Normalizes a configured API base URL so deployments work cleanly even if `/api` or trailing slashes are omitted.
+ */
+export function resolveApiBaseUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return DEFAULT_API_BASE_URL;
+  }
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 }
 
 export interface ApiClientOptions {
@@ -24,7 +37,7 @@ function isAuthEndpoint(url?: string): boolean {
 
 export function createApiClient(options: ApiClientOptions = {}): AxiosInstance {
   const client = axios.create({
-    baseURL: options.baseURL ?? import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api',
+    baseURL: resolveApiBaseUrl(options.baseURL ?? import.meta.env.VITE_API_URL),
     adapter: options.adapter,
     headers: {
       'Content-Type': 'application/json',

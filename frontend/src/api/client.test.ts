@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
-import { createApiClient, registerUnauthorizedHandler } from './client';
+import { createApiClient, registerUnauthorizedHandler, resolveApiBaseUrl } from './client';
 import { clearSession, getToken, getUser, setToken, setUser } from '../utils/storage';
 import { loginApi, registerApi } from './auth';
 import {
@@ -157,5 +157,27 @@ describe('API client interceptors and endpoint modules', () => {
       'GET /bookings/me',
       'POST /bookings/bkg-1/cancel',
     ]);
+  });
+
+  it('should normalize VITE_API_URL by appending /api when missing and trimming trailing slashes', () => {
+    expect(resolveApiBaseUrl(undefined)).toBe('http://localhost:5000/api');
+    expect(resolveApiBaseUrl('   ')).toBe('http://localhost:5000/api');
+    expect(resolveApiBaseUrl('https://event-ticket-booking-system-tg8f.onrender.com')).toBe(
+      'https://event-ticket-booking-system-tg8f.onrender.com/api',
+    );
+    expect(resolveApiBaseUrl('https://event-ticket-booking-system-tg8f.onrender.com/')).toBe(
+      'https://event-ticket-booking-system-tg8f.onrender.com/api',
+    );
+    expect(resolveApiBaseUrl('https://event-ticket-booking-system-tg8f.onrender.com/api/')).toBe(
+      'https://event-ticket-booking-system-tg8f.onrender.com/api',
+    );
+    expect(resolveApiBaseUrl('/api')).toBe('/api');
+
+    const client = createApiClient({
+      baseURL: 'https://event-ticket-booking-system-tg8f.onrender.com',
+    });
+    expect(client.defaults.baseURL).toBe(
+      'https://event-ticket-booking-system-tg8f.onrender.com/api',
+    );
   });
 });
