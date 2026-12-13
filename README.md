@@ -121,7 +121,7 @@ docker compose up -d mongo
 cd backend
 cp .env.example .env    # Edit MONGODB_URI, MONGODB_URI_TEST, JWT_SECRET, ADMIN_*
 npm install
-npm run seed:admin      # Idempotent admin account seed
+npm run seed:admin      # Idempotent admin account seed (default: admin@example.com / AdminPassword123)
 npm run seed:events     # Idempotent curated Indian demo events seed
 npm run dev             # Starts API server on http://localhost:5000
 ```
@@ -289,9 +289,13 @@ Full production setup for MongoDB Atlas, Render, Vercel, and Cloudflare is docum
 
 ## Live Demo
 
-- **Frontend URL**: *[Add deployed Vercel or Cloudflare URL after following the deployment steps above / docs/DEPLOYMENT.md]*
-- **Backend API URL**: *[Add deployed Render URL after following docs/DEPLOYMENT.md]*
-- **Demo Credentials**: *[Add seeded demo user / admin credentials after deployment]*
+- **Frontend URL**: https://event-ticket-booking-system-psi.vercel.app
+- **Backend API URL**: https://event-ticket-booking-system-tg8f.onrender.com/api (health: `/api/health`)
+- **Demo Admin Credentials (`npm run seed:admin`)**:
+  - **Email**: `admin@example.com`
+  - **Password**: `AdminPassword123`
+  - **Role**: `admin` (access to `/admin/events`, event creation/editing/seat top-ups, and ticket booking)
+- **Standard User Account**: Register any email & password cleanly via [`/register`](https://event-ticket-booking-system-psi.vercel.app/register) (public signup always creates `role: 'user'`).
 - **Deployment Guide**: See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [render.yaml](render.yaml) / [frontend/vercel.json](frontend/vercel.json).
 - *Note*: On Render's free tier, the first request after 15 minutes of inactivity may experience a ~30–60 second cold start.
 
