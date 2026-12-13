@@ -122,6 +122,7 @@ cd backend
 cp .env.example .env    # Edit MONGODB_URI, MONGODB_URI_TEST, JWT_SECRET, ADMIN_*
 npm install
 npm run seed:admin      # Idempotent admin account seed
+npm run seed:events     # Idempotent curated Indian demo events seed
 npm run dev             # Starts API server on http://localhost:5000
 ```
 
@@ -161,15 +162,15 @@ npm run build           # Type-check and Vite production bundle
 
 Generated directly from Jest JSON/coverage output in [docs/TEST_REPORT.md](docs/TEST_REPORT.md) and Vitest V8 coverage:
 
-### Backend (`29/29` Suites, `221/221` Tests — `PASS`)
-- **21 unit suites** (`FakeUserRepository`, `FakeEventRepository`, `FakeBookingRepository`, `FixedClock`) + **8 real MongoDB integration suites** (Supertest against `MONGODB_URI_TEST`).
+### Backend (`30/30` Suites, `224/224` Tests — `PASS`)
+- **22 unit suites** (`FakeUserRepository`, `FakeEventRepository`, `FakeBookingRepository`, `FixedClock`) + **8 real MongoDB integration suites** (Supertest against `MONGODB_URI_TEST`).
 
 | Metric | Backend Coverage | Gate Threshold |
 | --- | --- | --- |
-| Statements | `100.00%` (670/670) | `>= 90%` |
-| Branches | `100.00%` (247/247) | `>= 85%` |
-| Functions | `100.00%` (149/149) | `>= 90%` |
-| Lines | `100.00%` (666/666) | `>= 90%` |
+| Statements | `100.00%` (690/690) | `>= 90%` |
+| Branches | `100.00%` (250/250) | `>= 85%` |
+| Functions | `100.00%` (150/150) | `>= 90%` |
+| Lines | `100.00%` (686/686) | `>= 90%` |
 
 ### Frontend (`27/27` Test Files, `128/128` Tests — `PASS`)
 - Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `SearchFilters`/`IosDatePicker`, `Navbar`, and error pages.
@@ -246,7 +247,7 @@ Full production setup for MongoDB Atlas, Render, Vercel, and Cloudflare is docum
 
 ### Backend & Database
 - Provision a free MongoDB Atlas M0 cluster and deploy `backend/` to Render using [render.yaml](render.yaml) (`Root Directory`: `backend`, `Build Command`: `npm ci --include=dev && npm run build`, `Start Command`: `npm start`, `Health Check Path`: `/api/health`).
-- Run `npm run seed:admin` once against your production `MONGODB_URI` to create the initial admin user.
+- Run `npm run seed:admin` and `npm run seed:events` once against your production `MONGODB_URI` to create the initial admin user and populate upcoming demo events (keep `MONGODB_URI_TEST` on a separate test database name so integration test runs never clear live data).
 
 ### Frontend on Vercel
 1. In the [Vercel Dashboard](https://vercel.com/new), import this GitHub repository and set **Root Directory** to `frontend`.

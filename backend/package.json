@@ -14,7 +14,8 @@
     "test:report": "node scripts/generate-test-report.mjs",
     "lint": "eslint src tests",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
-    "seed:admin": "tsx src/scripts/seed-admin.ts"
+    "seed:admin": "tsx src/scripts/seed-admin.ts",
+    "seed:events": "tsx src/scripts/seed-events.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
