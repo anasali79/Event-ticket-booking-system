@@ -169,10 +169,6 @@
   .animate-stepper-tick {
     animation: stepper-tick var(--dur-micro) var(--ease-out) both;
   }
-
-  .animate-skeleton-pulse {
-    animation: skeleton-pulse 1.4s ease-in-out infinite;
-  }
 }
 
 @keyframes dialog-enter {
@@ -216,16 +212,6 @@
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-@keyframes skeleton-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.95;
   }
 }
 
