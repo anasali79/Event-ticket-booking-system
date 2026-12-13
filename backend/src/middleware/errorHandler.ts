@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { ERROR_CODES } from '../common/constants';
 import { AppError, NotFoundError } from '../common/errors';
@@ -59,6 +60,25 @@ export function createErrorHandler(
           code: ERROR_CODES.VALIDATION_ERROR,
           message: 'Validation failed',
           details: formatZodIssues(err),
+        },
+      });
+      return;
+    }
+
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({
+          error: {
+            code: ERROR_CODES.PAYLOAD_TOO_LARGE,
+            message: 'Image file exceeds maximum size limit',
+          },
+        });
+        return;
+      }
+      res.status(400).json({
+        error: {
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: err.message,
         },
       });
       return;

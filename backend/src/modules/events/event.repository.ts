@@ -17,6 +17,7 @@ export interface EventEntity {
   dateTime: Date;
   ticketPrice: number;
   seatsAvailable: number;
+  imageUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +33,7 @@ export interface CreateEventRecord {
   dateTime: Date;
   ticketPrice: number;
   seatsAvailable: number;
+  imageUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,6 +49,7 @@ export interface UpdateEventRecord {
   category?: EventCategory;
   dateTime?: Date;
   ticketPrice?: number;
+  imageUrl?: string | null;
   updatedAt: Date;
 }
 
@@ -115,13 +118,17 @@ function toEventEntity(doc: EventDocument): EventEntity {
     dateTime: doc.dateTime,
     ticketPrice: doc.ticketPrice,
     seatsAvailable: doc.seatsAvailable,
+    ...(doc.imageUrl ? { imageUrl: doc.imageUrl } : {}),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
 }
 
-function buildUpdateFields(data: UpdateEventRecord): Record<string, unknown> {
-  return {
+function buildUpdateOperation(data: UpdateEventRecord): {
+  $set: Record<string, unknown>;
+  $unset?: Record<string, 1>;
+} {
+  const $set: Record<string, unknown> = {
     updatedAt: data.updatedAt,
     ...(data.eventCode !== undefined ? { eventCode: normalizeEventCode(data.eventCode) } : {}),
     ...(data.name !== undefined ? { name: data.name } : {}),
@@ -129,7 +136,17 @@ function buildUpdateFields(data: UpdateEventRecord): Record<string, unknown> {
     ...(data.category !== undefined ? { category: data.category } : {}),
     ...(data.dateTime !== undefined ? { dateTime: data.dateTime } : {}),
     ...(data.ticketPrice !== undefined ? { ticketPrice: data.ticketPrice } : {}),
+    ...(typeof data.imageUrl === 'string' ? { imageUrl: data.imageUrl } : {}),
   };
+
+  if (data.imageUrl === null) {
+    return {
+      $set,
+      $unset: { imageUrl: 1 },
+    };
+  }
+
+  return { $set };
 }
 
 /**
@@ -194,11 +211,10 @@ export class MongoEventRepository implements EventRepository {
   /** @inheritdoc */
   public async updateById(id: string, data: UpdateEventRecord): Promise<EventEntity | null> {
     try {
-      const doc = await EventModel.findByIdAndUpdate(
-        id,
-        { $set: buildUpdateFields(data) },
-        { new: true, runValidators: true },
-      ).exec();
+      const doc = await EventModel.findByIdAndUpdate(id, buildUpdateOperation(data), {
+        new: true,
+        runValidators: true,
+      }).exec();
       return doc ? toEventEntity(doc) : null;
     } catch (error) {
       rethrowDuplicateKeyConflict(

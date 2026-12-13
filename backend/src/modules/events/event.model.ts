@@ -12,6 +12,7 @@ export interface EventDocument extends Document {
   dateTime: Date;
   ticketPrice: number;
   seatsAvailable: number;
+  imageUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,6 +54,11 @@ const eventSchema = new Schema<EventDocument>(
       type: Number,
       required: true,
       min: 0,
+    },
+    imageUrl: {
+      type: String,
+      required: false,
+      trim: true,
     },
     createdAt: {
       type: Date,

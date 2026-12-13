@@ -798,4 +798,37 @@ describe('EventService (unit)', () => {
       expect(unchanged?.updatedAt).toEqual(baseNow);
     });
   });
+
+  describe('optional imageUrl lifecycle', () => {
+    it('should store optional imageUrl on create, update it cleanly, and clear it when set to null', async () => {
+      const { service } = createSut();
+
+      const created = await service.createEvent({
+        eventCode: 'IMG-01',
+        name: 'Visual Showcase',
+        venue: 'Jio World Convention, Mumbai',
+        category: 'concert',
+        dateTime: futureDate,
+        ticketPrice: 999,
+        seatsAvailable: 40,
+        imageUrl: '/api/events/images/507f1f77bcf86cd799439011',
+      } as Parameters<EventService['createEvent']>[0]);
+
+      expect((created as { imageUrl?: string }).imageUrl).toBe(
+        '/api/events/images/507f1f77bcf86cd799439011',
+      );
+
+      const updated = await service.updateEvent(created.id, {
+        imageUrl: 'https://cdn.example.com/custom-cover.webp',
+      } as UpdateEventInput);
+      expect((updated as { imageUrl?: string }).imageUrl).toBe(
+        'https://cdn.example.com/custom-cover.webp',
+      );
+
+      const cleared = await service.updateEvent(created.id, {
+        imageUrl: null,
+      } as UpdateEventInput);
+      expect((cleared as { imageUrl?: string }).imageUrl).toBeUndefined();
+    });
+  });
 });

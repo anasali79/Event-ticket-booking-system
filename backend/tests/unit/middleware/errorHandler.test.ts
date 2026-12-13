@@ -1,4 +1,5 @@
 import express from 'express';
+import multer from 'multer';
 import request from 'supertest';
 import { z } from 'zod';
 import { ERROR_CODES } from '../../../src/common/constants';
@@ -36,6 +37,14 @@ function buildTestApp(isProduction: boolean): express.Express {
 
   app.get('/unknown-error', (_req, _res, next) => {
     next(new Error('Database exploded internally'));
+  });
+
+  app.get('/multer-size-err', (_req, _res, next) => {
+    next(new multer.MulterError('LIMIT_FILE_SIZE', 'image'));
+  });
+
+  app.get('/multer-field-err', (_req, _res, next) => {
+    next(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'other'));
   });
 
   app.use(notFoundHandler);
@@ -144,6 +153,28 @@ describe('errorHandler and notFoundHandler', () => {
       error: {
         code: 'ROUTE_NOT_FOUND',
         message: 'Route GET /does-not-exist not found',
+      },
+    });
+  });
+
+  it('should map MulterError LIMIT_FILE_SIZE to 413 PAYLOAD_TOO_LARGE and other MulterError to 400 VALIDATION_ERROR', async () => {
+    const app = buildTestApp(true);
+
+    const sizeRes = await request(app).get('/multer-size-err');
+    expect(sizeRes.status).toBe(413);
+    expect(sizeRes.body).toEqual({
+      error: {
+        code: ERROR_CODES.PAYLOAD_TOO_LARGE,
+        message: 'Image file exceeds maximum size limit',
+      },
+    });
+
+    const fieldRes = await request(app).get('/multer-field-err');
+    expect(fieldRes.status).toBe(400);
+    expect(fieldRes.body).toEqual({
+      error: {
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: expect.any(String),
       },
     });
   });

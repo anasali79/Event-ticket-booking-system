@@ -127,7 +127,45 @@ curl -X POST http://localhost:5000/api/auth/login \
 
 ## Events (`/api/events`)
 
-All `/api/events` routes require a valid Bearer token (`401 UNAUTHORIZED` otherwise).
+## Events
+
+`GET /api/events`, `GET /api/events/search`, and `GET /api/events/images/:id` are public read endpoints. All mutating `/api/events` routes (`POST`, `PUT`, `DELETE`, `add-seats`, `upload-image`) require a valid Bearer token (`401 UNAUTHORIZED`) and `admin` role (`403 FORBIDDEN`).
+
+### `POST /api/events/upload-image`
+
+Uploads a custom event cover image (`PNG`, `JPEG`, or `WebP`, max `2 MB`, validated by binary magic bytes) into MongoDB (`eventimages`) and returns a permanent relative image URL.
+
+- **Auth / Role**: Authenticated + `admin` (`403 FORBIDDEN` for `user`)
+- **Body** (`multipart/form-data`):
+  - `image` (binary file field, max `2097152` bytes)
+- **Success**: `201 Created`
+
+```json
+{
+  "data": {
+    "id": "676532008e1a2b3c4d5e6f10",
+    "imageUrl": "/api/events/images/676532008e1a2b3c4d5e6f10",
+    "contentType": "image/png",
+    "sizeBytes": 14280
+  }
+}
+```
+
+- **Error Codes**:
+  - `400 VALIDATION_ERROR`: Missing/empty file, unexpected upload field, or non-PNG/JPEG/WebP binary signature.
+  - `401 UNAUTHORIZED` / `403 FORBIDDEN`: Missing auth or non-admin role.
+  - `413 PAYLOAD_TOO_LARGE`: Uploaded file exceeds `2 MB`.
+
+---
+
+### `GET /api/events/images/:id`
+
+Serves a stored event cover image binary directly from MongoDB with `Cross-Origin-Resource-Policy: cross-origin` and immutable caching headers.
+
+- **Auth / Role**: Public
+- **Error Codes**: `400 VALIDATION_ERROR` (malformed ObjectId), `404 NOT_FOUND` (missing image).
+
+---
 
 ### `POST /api/events`
 
@@ -142,6 +180,7 @@ Creates a new upcoming event.
   - `dateTime` (`string`, ISO-8601 datetime with timezone offset, strictly in the future, required)
   - `ticketPrice` (`number`, finite `0..1000000`, max 2 decimal places, required)
   - `seatsAvailable` (`number`, integer `0..100000`, required)
+  - `imageUrl` (`string`, optional uploaded `/api/events/images/:id` path or HTTP/HTTPS URL up to 500 chars; on `PUT /api/events/:id`, `null` clears it back to category fallback)
 - **Success**: `201 Created`
 
 ```json

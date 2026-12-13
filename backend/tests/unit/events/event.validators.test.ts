@@ -385,4 +385,44 @@ describe('Event Zod validators', () => {
       }
     });
   });
+
+  describe('optional imageUrl field', () => {
+    it('should accept uploaded /api/events/images/:id paths and https/http URLs on create and null on update', () => {
+      const withUploaded = createEventSchema.parse({
+        ...validCreatePayload,
+        imageUrl: '  /api/events/images/507f1f77bcf86cd799439011  ',
+      });
+      const withHttps = createEventSchema.parse({
+        ...validCreatePayload,
+        imageUrl: 'https://cdn.example.com/posters/show.jpg',
+      });
+      const cleared = updateEventSchema.parse({
+        imageUrl: null,
+      });
+
+      expect((withUploaded as Record<string, unknown>).imageUrl).toBe(
+        '/api/events/images/507f1f77bcf86cd799439011',
+      );
+      expect((withHttps as Record<string, unknown>).imageUrl).toBe(
+        'https://cdn.example.com/posters/show.jpg',
+      );
+      expect((cleared as Record<string, unknown>).imageUrl).toBeNull();
+    });
+
+    it('should reject unsafe schemes, oversized URLs, and non-string imageUrl values', () => {
+      const badUrls: unknown[] = [
+        '',
+        'javascript:alert(1)',
+        'data:image/png;base64,abc',
+        '/api/events/images/not-an-objectid',
+        `https://cdn.example.com/${'a'.repeat(500)}`,
+        { $ne: '' },
+      ];
+
+      for (const imageUrl of badUrls) {
+        expect(() => createEventSchema.parse({ ...validCreatePayload, imageUrl })).toThrow();
+        expect(() => updateEventSchema.parse({ imageUrl })).toThrow();
+      }
+    });
+  });
 });

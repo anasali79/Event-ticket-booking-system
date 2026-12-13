@@ -154,8 +154,13 @@ export class FakeEventRepository implements EventRepository {
       ...(data.category !== undefined ? { category: data.category } : {}),
       ...(data.dateTime !== undefined ? { dateTime: new Date(data.dateTime.getTime()) } : {}),
       ...(data.ticketPrice !== undefined ? { ticketPrice: data.ticketPrice } : {}),
+      ...(typeof data.imageUrl === 'string' ? { imageUrl: data.imageUrl } : {}),
       updatedAt: new Date(data.updatedAt.getTime()),
     };
+
+    if (data.imageUrl === null) {
+      delete updated.imageUrl;
+    }
 
     this.events[index] = updated;
     return cloneEvent(updated);

@@ -11,6 +11,7 @@ import type { AuthService } from './modules/auth/auth.service';
 import type { TokenService } from './modules/auth/tokenService';
 import { createEventsRouter } from './modules/events/event.routes';
 import type { EventService } from './modules/events/event.service';
+import type { EventImageService } from './modules/events/eventImage.service';
 import { createBookingsRouter, createEventBookingRouter } from './modules/bookings/booking.routes';
 import type { BookingService } from './modules/bookings/booking.service';
 
@@ -30,6 +31,8 @@ export interface AppDeps {
   tokenService?: TokenService;
   /** Optional event service mounted at `/api/events`. */
   eventService?: EventService;
+  /** Optional event image service mounted under `/api/events` for cover uploads. */
+  eventImageService?: EventImageService;
   /** Optional booking service mounted for event booking and `/api/bookings` endpoints. */
   bookingService?: BookingService;
 }
@@ -77,7 +80,10 @@ export function createApp(deps: AppDeps): Express {
   }
 
   if (deps.eventService && deps.tokenService) {
-    app.use('/api/events', createEventsRouter(deps.eventService, deps.tokenService));
+    app.use(
+      '/api/events',
+      createEventsRouter(deps.eventService, deps.tokenService, deps.eventImageService),
+    );
   }
 
   if (deps.bookingService && deps.tokenService) {

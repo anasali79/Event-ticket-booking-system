@@ -107,6 +107,7 @@ export class EventService {
       dateTime: input.dateTime,
       ticketPrice: input.ticketPrice,
       seatsAvailable: input.seatsAvailable,
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       createdAt: now,
       updatedAt: now,
     });
@@ -179,6 +180,7 @@ export class EventService {
       ...(input.category !== undefined ? { category: input.category } : {}),
       ...(input.dateTime !== undefined ? { dateTime: input.dateTime } : {}),
       ...(input.ticketPrice !== undefined ? { ticketPrice: input.ticketPrice } : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       updatedAt: now,
     };
 

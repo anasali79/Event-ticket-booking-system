@@ -91,6 +91,35 @@ export const seatsAvailableSchema = seatCountSchema(
   'Seats available cannot be negative',
 );
 
+const UPLOADED_EVENT_IMAGE_PATH_PATTERN = /^\/api\/events\/images\/[0-9a-fA-F]{24}$/;
+
+function isSafeEventImageUrl(value: string): boolean {
+  if (UPLOADED_EVENT_IMAGE_PATH_PATTERN.test(value)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Optional URL or uploaded backend asset path validator for custom event cover imagery.
+ */
+export const eventImageUrlSchema = z
+  .string({
+    invalid_type_error: 'Image URL must be a string',
+  })
+  .trim()
+  .min(1, 'Image URL cannot be empty')
+  .max(
+    DOMAIN_LIMITS.EVENT_IMAGE_URL_MAX,
+    `Image URL must be at most ${DOMAIN_LIMITS.EVENT_IMAGE_URL_MAX} characters`,
+  )
+  .refine(isSafeEventImageUrl, 'Image URL must be an uploaded event image path or HTTP/HTTPS URL');
+
 /**
  * Zod schema for `POST /api/events` request body validation.
  */
@@ -102,6 +131,7 @@ export const createEventSchema = z.object({
   dateTime: isoDateTimeSchema,
   ticketPrice: ticketPriceSchema,
   seatsAvailable: seatsAvailableSchema,
+  imageUrl: eventImageUrlSchema.optional(),
 });
 
 /**
@@ -116,6 +146,7 @@ export const updateEventSchema = z
     category: z.enum(EVENT_CATEGORIES).optional(),
     dateTime: isoDateTimeSchema.optional(),
     ticketPrice: ticketPriceSchema.optional(),
+    imageUrl: eventImageUrlSchema.nullable().optional(),
     seatsAvailable: z.unknown().optional(),
   })
   .superRefine((data, ctx) => {

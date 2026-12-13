@@ -11,6 +11,8 @@ import { MongoBookingRepository } from './modules/bookings/booking.repository';
 import { BookingService } from './modules/bookings/booking.service';
 import { MongoEventRepository } from './modules/events/event.repository';
 import { EventService } from './modules/events/event.service';
+import { MongoEventImageRepository } from './modules/events/eventImage.repository';
+import { EventImageService } from './modules/events/eventImage.service';
 import { MongoUserRepository } from './modules/users/user.repository';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -29,7 +31,9 @@ async function bootstrap(): Promise<void> {
   const authService = new AuthService(userRepository, passwordHasher, tokenService, clock);
   const eventRepository = new MongoEventRepository();
   const bookingRepository = new MongoBookingRepository();
+  const eventImageRepository = new MongoEventImageRepository();
   const eventService = new EventService(eventRepository, clock, bookingRepository);
+  const eventImageService = new EventImageService(eventImageRepository, clock);
   const bookingService = new BookingService(bookingRepository, eventRepository, clock);
 
   const app = createApp({
@@ -38,6 +42,7 @@ async function bootstrap(): Promise<void> {
     authService,
     tokenService,
     eventService,
+    eventImageService,
     bookingService,
   });
 
