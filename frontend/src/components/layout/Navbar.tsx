@@ -66,8 +66,10 @@ export function Navbar() {
     <header
       className={[
         'sticky top-0 z-[300] border-b',
-        'motion-safe:transition-[background-color,border-color,box-shadow] duration-short ease-snap motion-reduce:transition-none',
-        scrolled ? 'border-rule bg-stock shadow-card' : 'border-rule/65 bg-paper',
+        'motion-safe:transition-[background-color,border-color,box-shadow,backdrop-filter] duration-short ease-snap motion-reduce:transition-none',
+        scrolled
+          ? 'hum-nav-glass-scrolled backdrop-blur-2xl shadow-card'
+          : 'hum-nav-glass backdrop-blur-xl',
       ].join(' ')}
     >
       <div className="mx-auto flex max-w-container items-center justify-between gap-4 px-4 py-2.5 sm:px-8">
@@ -84,7 +86,7 @@ export function Navbar() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-stock bg-paper-2 p-1 sm:flex"
+            className="hum-nav-pill-glass hidden items-center gap-1 rounded-stock p-1 backdrop-blur-md sm:flex"
           >
             <NavLinks isAuthenticated={isAuthenticated} isAdmin={isAdmin} />
           </nav>
@@ -159,7 +161,7 @@ export function Navbar() {
         <nav
           id="mobile-nav"
           aria-label="Mobile navigation"
-          className="animate-nav-drawer bg-stock px-4 py-3 sm:hidden"
+          className="animate-nav-drawer hum-nav-drawer-glass px-4 py-3 backdrop-blur-xl sm:hidden"
         >
           <div className="flex flex-col gap-1">
             <NavLinks

@@ -114,21 +114,22 @@ describe('Navbar', () => {
     expect(localStorage.getItem('box_office_theme')).toBe('light');
   });
 
-  it('should update sticky elevation classes smoothly when window scrolls', () => {
+  it('should apply transparent frosted glassmorphism and transition smoothly on scroll', () => {
     const { container } = renderNavbar(false, vi.fn(), true);
     const header = container.querySelector('header');
-    expect(header).toHaveClass('bg-paper');
+    expect(header).toHaveClass('hum-nav-glass', 'backdrop-blur-xl');
 
     Object.defineProperty(window, 'scrollY', { value: 48, configurable: true });
     act(() => {
       window.dispatchEvent(new Event('scroll'));
     });
 
-    expect(header).toHaveClass('bg-stock', 'shadow-card');
+    expect(header).toHaveClass('hum-nav-glass-scrolled', 'backdrop-blur-2xl', 'shadow-card');
 
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
     act(() => {
       window.dispatchEvent(new Event('scroll'));
     });
+    expect(header).toHaveClass('hum-nav-glass');
   });
 });

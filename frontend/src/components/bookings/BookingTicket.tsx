@@ -1,3 +1,4 @@
+import { QrCode } from 'lucide-react';
 import type { BookingWithEvent } from '../../types/api';
 import { formatINR } from '../../utils/currency';
 import { formatDateTime, isPast } from '../../utils/datetime';
@@ -8,16 +9,18 @@ import { Button } from '../ui/Button';
 export interface BookingTicketProps {
   booking: BookingWithEvent;
   onCancelRequest: (booking: BookingWithEvent) => void;
+  onPreviewRequest?: (booking: BookingWithEvent) => void;
   now?: Date;
 }
 
 /**
  * Printed booking record displaying event details, INR totals, status badge,
- * Void stamp for cancelled bookings, and conditional Cancel booking action.
+ * Void stamp for cancelled bookings, ticket preview trigger, and conditional Cancel booking action.
  */
 export function BookingTicket({
   booking,
   onCancelRequest,
+  onPreviewRequest,
   now = new Date(),
 }: BookingTicketProps) {
   const eventFormatted = formatDateTime(booking.event.dateTime);
@@ -54,7 +57,19 @@ export function BookingTicket({
             </span>
           </div>
 
-          <h2 className="mt-2 font-display text-xl font-semibold text-ink">{booking.event.name}</h2>
+          <h2 className="mt-2 font-display text-xl font-semibold text-ink">
+            {onPreviewRequest ? (
+              <button
+                type="button"
+                onClick={() => onPreviewRequest(booking)}
+                className="text-left transition-colors duration-micro hover:text-accent-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {booking.event.name}
+              </button>
+            ) : (
+              booking.event.name
+            )}
+          </h2>
 
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex gap-2">
@@ -82,7 +97,18 @@ export function BookingTicket({
             <p className="tabular-nums text-xs text-muted">({eachPriceLabel} each)</p>
           </div>
 
-          <div>
+          <div className="space-y-2">
+            {onPreviewRequest ? (
+              <Button
+                variant={isCancelled ? 'secondary' : 'primary'}
+                onClick={() => onPreviewRequest(booking)}
+                className="w-full"
+              >
+                <QrCode className="h-4 w-4" aria-hidden="true" />
+                <span>View ticket</span>
+              </Button>
+            ) : null}
+
             {isCancelled ? (
               <div className="space-y-1.5">
                 <span className="inline-block rounded-control border border-cancelled-border bg-cancelled-bg px-2 py-0.5 text-xs font-semibold text-cancelled">

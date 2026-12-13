@@ -172,10 +172,10 @@ Generated directly from Jest JSON/coverage output in [docs/TEST_REPORT.md](docs/
 | Functions | `100.00%` (150/150) | `>= 90%` |
 | Lines | `100.00%` (686/686) | `>= 90%` |
 
-### Frontend (`27/27` Test Files, `128/128` Tests — `PASS`)
-- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `SearchFilters`/`IosDatePicker`, `Navbar`, and error pages.
-- **V8 Coverage**: `94.27%` Statements | `90.19%` Branches | `90.58%` Functions | `94.27%` Lines.
-- **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 61 source files.
+### Frontend (`29/29` Test Files, `140/140` Tests — `PASS`)
+- Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, `TicketPreviewModal`/`IosWalletSheet`, `SearchFilters`/`IosDatePicker`, `Navbar`, and error pages.
+- **V8 Coverage**: `94.73%` Statements | `90.58%` Branches | `90.32%` Functions | `94.73%` Lines.
+- **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 64 source files.
 
 See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the full suite-by-suite breakdown.
 

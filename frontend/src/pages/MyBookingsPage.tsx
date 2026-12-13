@@ -1,11 +1,13 @@
 import { X } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookingTicket } from '../components/bookings/BookingTicket';
 import { CancelBookingModal } from '../components/bookings/CancelBookingModal';
+import { TicketPreviewModal } from '../components/bookings/TicketPreviewModal';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
+import { AuthContext } from '../context/authContextStore';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useMyBookings } from '../hooks/useMyBookings';
 import { useToast } from '../hooks/useToast';
@@ -44,10 +46,12 @@ function BookingsSkeletonList() {
 
 export function MyBookingsPage({ now }: MyBookingsPageProps) {
   useDocumentTitle('My bookings');
+  const auth = useContext(AuthContext);
   const { showToast } = useToast();
   const { bookings, isLoading, error, cancellingId, retry, cancelBooking } = useMyBookings();
 
   const [filter, setFilter] = useState<BookingFilter>('all');
+  const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -68,12 +72,27 @@ export function MyBookingsPage({ now }: MyBookingsPageProps) {
     return bookings.filter((item) => item.status === filter);
   }, [bookings, filter]);
 
+  const previewTarget = useMemo(() => {
+    if (!previewTargetId) {
+      return null;
+    }
+    return bookings.find((item) => item.id === previewTargetId) ?? null;
+  }, [bookings, previewTargetId]);
+
   const cancelTarget = useMemo(() => {
     if (!cancelTargetId) {
       return null;
     }
     return bookings.find((item) => item.id === cancelTargetId) ?? null;
   }, [bookings, cancelTargetId]);
+
+  const handleOpenPreview = useCallback((booking: BookingWithEvent) => {
+    setPreviewTargetId(booking.id);
+  }, []);
+
+  const handleClosePreview = useCallback(() => {
+    setPreviewTargetId(null);
+  }, []);
 
   const handleOpenCancel = useCallback((booking: BookingWithEvent) => {
     setCancelTargetId(booking.id);
@@ -207,6 +226,7 @@ export function MyBookingsPage({ now }: MyBookingsPageProps) {
                   key={booking.id}
                   booking={booking}
                   onCancelRequest={handleOpenCancel}
+                  onPreviewRequest={handleOpenPreview}
                   now={now}
                 />
               ))}
@@ -214,6 +234,14 @@ export function MyBookingsPage({ now }: MyBookingsPageProps) {
           )}
         </>
       )}
+
+      <TicketPreviewModal
+        booking={previewTarget}
+        holderName={auth?.user?.name}
+        onClose={handleClosePreview}
+        onCancelRequest={handleOpenCancel}
+        now={now}
+      />
 
       <CancelBookingModal
         booking={cancelTarget}

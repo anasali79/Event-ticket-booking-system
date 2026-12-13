@@ -497,4 +497,35 @@ describe('MyBookingsPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
     expect(screen.getByText('Event started')).toBeInTheDocument();
   });
+
+  it('should open TicketPreviewModal with QR code and iOS Add to Apple Wallet sheet from MyBookingsPage', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(bookingsApi, 'listMyBookingsApi').mockResolvedValue([
+      makeBooking({
+        id: 'bk-wallet-preview',
+        status: 'confirmed',
+        canCancel: true,
+      }),
+    ]);
+
+    renderMyBookings(fixedNow);
+
+    await screen.findByRole('heading', { name: 'Prateek Kuhad Silhouettes Tour' });
+
+    await user.click(screen.getByRole('button', { name: /view ticket/i }));
+
+    const previewDialog = screen.getByRole('dialog', { name: 'Ticket preview' });
+    expect(
+      within(previewDialog).getByRole('img', {
+        name: /entry qr code for prateek kuhad silhouettes tour/i,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(within(previewDialog).getByRole('button', { name: /add to apple wallet/i }));
+    const walletDialog = screen.getByRole('dialog', { name: 'Add to Apple Wallet' });
+    expect(within(walletDialog).getByRole('button', { name: 'Add' })).toBeInTheDocument();
+
+    await user.click(within(walletDialog).getByRole('button', { name: 'Close dialog' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

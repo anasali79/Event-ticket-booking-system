@@ -150,4 +150,26 @@ describe('BookingTicket', () => {
     const note = screen.getByText('Event started');
     expect(note).toHaveClass('text-muted');
   });
+
+  it('should invoke onPreviewRequest when clicking View ticket button or ticket heading', async () => {
+    const user = userEvent.setup();
+    const onPreviewRequest = vi.fn();
+    const booking = makeBooking();
+
+    render(
+      <BookingTicket
+        booking={booking}
+        onCancelRequest={vi.fn()}
+        onPreviewRequest={onPreviewRequest}
+        now={now}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /view ticket/i }));
+    await user.click(screen.getByRole('button', { name: booking.event.name }));
+
+    expect(onPreviewRequest).toHaveBeenCalledTimes(2);
+    expect(onPreviewRequest).toHaveBeenNthCalledWith(1, booking);
+    expect(onPreviewRequest).toHaveBeenNthCalledWith(2, booking);
+  });
 });
