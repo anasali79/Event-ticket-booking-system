@@ -54,20 +54,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="pointer-events-none fixed bottom-4 right-4 z-[500] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-[500] flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:w-full sm:max-w-sm"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role="status"
-            className={`animate-toast-enter pointer-events-auto flex items-center justify-between gap-3 rounded-control border px-4 py-3 text-sm font-semibold ${TONE_CLASSES[toast.tone]}`}
+            className={`animate-toast-enter pointer-events-auto flex items-center justify-between gap-2 rounded-control border py-1.5 pl-4 pr-1.5 text-sm font-semibold ${TONE_CLASSES[toast.tone]}`}
           >
             <span>{toast.message}</span>
             <button
               type="button"
               aria-label="Dismiss notification"
               onClick={() => dismiss(toast.id)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control hover:bg-stub/60"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:bg-stub/60"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

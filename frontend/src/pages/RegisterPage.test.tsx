@@ -29,11 +29,14 @@ describe('RegisterPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('should render registration fields, live password checklist, show/hide toggle, and pass axe check', async () => {
+  it('should render registration fields, set document title, autofocus name, 44px password toggle, and pass axe check', async () => {
     const user = userEvent.setup();
     const { container } = renderRegister();
 
-    expect(screen.getByLabelText(/^name$/i)).toHaveAttribute('autocomplete', 'name');
+    expect(document.title).toBe('Create account | Box Office');
+    const nameInput = screen.getByLabelText(/^name$/i);
+    expect(nameInput).toHaveFocus();
+    expect(nameInput).toHaveAttribute('autocomplete', 'name');
     expect(screen.getByLabelText(/^email$/i)).toHaveAttribute('autocomplete', 'email');
     const passwordInput = screen.getByLabelText(/^password$/i);
     expect(passwordInput).toHaveAttribute('type', 'password');
@@ -44,6 +47,7 @@ describe('RegisterPage', () => {
     expect(screen.getByText(/at least one digit/i)).toBeInTheDocument();
 
     const toggle = screen.getByRole('button', { name: /show password/i });
+    expect(toggle).toHaveClass('h-11', 'w-11');
     await user.click(toggle);
     expect(passwordInput).toHaveAttribute('type', 'text');
 

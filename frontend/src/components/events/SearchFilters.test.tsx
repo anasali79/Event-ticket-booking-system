@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 import { SearchFilters } from './SearchFilters';
 
 function setupFakeTimerUser() {
@@ -89,22 +90,31 @@ describe('SearchFilters', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('should render active-filter chips with remove buttons and clear all via Clear filters', async () => {
+  it('should render active-filter chips with 44px remove buttons, omit decorative input icons, pass axe audit, and clear all', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
-    render(
+    const { container } = render(
       <SearchFilters
         filters={{ name: 'Comedy', category: 'theatre', minPrice: '500' }}
         onChange={onChange}
       />,
     );
 
+    const nameInput = screen.getByLabelText(/event name/i);
+    expect(nameInput.parentElement?.querySelector('svg')).toBeNull();
+
     expect(screen.getByText(/Name: Comedy/i)).toBeInTheDocument();
     expect(screen.getByText(/Category: Theatre/i)).toBeInTheDocument();
     expect(screen.getByText(/Min price: ₹500/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Remove filter: Comedy' }));
+    const removeBtn = screen.getByRole('button', { name: 'Remove filter: Comedy' });
+    expect(removeBtn).toHaveClass('h-11', 'w-11');
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+
+    await user.click(removeBtn);
     expect(onChange).toHaveBeenCalledWith({ category: 'theatre', minPrice: '500' });
 
     await user.click(screen.getByRole('button', { name: /clear filters/i }));

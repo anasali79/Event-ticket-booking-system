@@ -76,6 +76,7 @@ describe('DashboardPage', () => {
 
     const { container } = renderDashboard('/', fixedNow);
 
+    expect(document.title).toBe('Events | Box Office');
     expect(screen.getByLabelText(/event name/i)).toBeInTheDocument();
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
 

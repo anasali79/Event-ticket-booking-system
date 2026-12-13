@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 export function ForbiddenPage() {
+  useDocumentTitle('Access restricted');
+
   return (
     <section className="mx-auto max-w-measure py-12">
       <h1 className="font-display text-2xl font-bold text-ink">Access restricted</h1>

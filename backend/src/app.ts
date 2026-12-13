@@ -11,10 +11,7 @@ import type { AuthService } from './modules/auth/auth.service';
 import type { TokenService } from './modules/auth/tokenService';
 import { createEventsRouter } from './modules/events/event.routes';
 import type { EventService } from './modules/events/event.service';
-import {
-  createBookingsRouter,
-  createEventBookingRouter,
-} from './modules/bookings/booking.routes';
+import { createBookingsRouter, createEventBookingRouter } from './modules/bookings/booking.routes';
 import type { BookingService } from './modules/bookings/booking.service';
 
 /**
@@ -38,6 +35,19 @@ export interface AppDeps {
 }
 
 /**
+ * Parses a comma-separated `CORS_ORIGIN` setting into a normalized allow-list of origins.
+ *
+ * @param rawOrigins - Single origin or comma-separated origin list from environment config.
+ * @returns Non-empty origin strings with surrounding whitespace and trailing slashes removed.
+ */
+export function parseCorsOrigins(rawOrigins: string): string[] {
+  return rawOrigins
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter((origin) => origin.length > 0);
+}
+
+/**
  * Composition root that builds and configures the Express application without binding a network port.
  *
  * @param deps - Explicit runtime dependencies for the HTTP layer.
@@ -46,10 +56,11 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): Express {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(
     cors({
-      origin: [deps.env.CORS_ORIGIN],
+      origin: parseCorsOrigins(deps.env.CORS_ORIGIN),
     }),
   );
   if (deps.env.NODE_ENV !== 'test') {

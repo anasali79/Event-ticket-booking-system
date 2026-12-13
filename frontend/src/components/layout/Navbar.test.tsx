@@ -1,11 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import { ThemeProvider } from '../../context/ThemeContext';
 import { AuthContext, type AuthContextValue } from '../../context/authContextStore';
 import { Navbar } from './Navbar';
 
-function renderNavbar(isAdmin: boolean, logout = vi.fn()) {
+function renderNavbar(isAdmin: boolean, logout = vi.fn(), withThemeProvider = false) {
   const authValue: AuthContextValue = {
     user: {
       id: 'u-1',
@@ -22,16 +24,28 @@ function renderNavbar(isAdmin: boolean, logout = vi.fn()) {
     logout,
   };
 
-  return render(
+  const tree = (
     <AuthContext.Provider value={authValue}>
       <MemoryRouter>
         <Navbar />
       </MemoryRouter>
-    </AuthContext.Provider>,
+    </AuthContext.Provider>
   );
+
+  return render(withThemeProvider ? <ThemeProvider>{tree}</ThemeProvider> : tree);
 }
 
 describe('Navbar', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+  });
+
   it('should show Events and My Bookings for standard users and hide Manage Events', () => {
     renderNavbar(false);
 
@@ -51,14 +65,34 @@ describe('Navbar', () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
-  it('should toggle accessible mobile menu', async () => {
+  it('should toggle accessible mobile menu and pass axe audit', async () => {
     const user = userEvent.setup();
-    renderNavbar(false);
+    const { container } = renderNavbar(false, vi.fn(), true);
 
     const toggle = screen.getByRole('button', { name: /toggle navigation menu/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('should toggle light and dark theme with accessible aria-label and persistence', async () => {
+    const user = userEvent.setup();
+    renderNavbar(false, vi.fn(), true);
+
+    const themeBtn = screen.getByRole('button', { name: 'Switch to dark theme' });
+    expect(themeBtn).toHaveClass('min-h-[44px]', 'min-w-[44px]');
+
+    await user.click(themeBtn);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('box_office_theme')).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('box_office_theme')).toBe('light');
   });
 });

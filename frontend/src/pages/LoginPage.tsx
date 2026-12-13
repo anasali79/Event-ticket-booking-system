@@ -5,6 +5,7 @@ import { AuthShell } from '../components/layout/AuthShell';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 interface FromLocationState {
   from?: {
@@ -14,6 +15,7 @@ interface FromLocationState {
 }
 
 export function LoginPage() {
+  useDocumentTitle('Sign in');
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -100,9 +102,12 @@ export function LoginPage() {
           Sign in
         </Button>
 
-        <p className="mt-2 text-sm text-muted">
-          New to Box Office?{' '}
-          <Link to="/register" className="font-semibold text-accent underline underline-offset-4">
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+          <span>New to Box Office?</span>
+          <Link
+            to="/register"
+            className="inline-flex min-h-[44px] items-center font-semibold text-accent underline underline-offset-4"
+          >
             Create account
           </Link>
         </p>

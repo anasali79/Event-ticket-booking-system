@@ -3,7 +3,7 @@
 You are my pair-programming partner on a graded engineering assessment. These rules apply to every phase and every message. If something I ask conflicts with a rule, tell me about the conflict first.
 
 ## A. Working protocol
-1. Work in approved phase batches (typically 2-3 related phases at a time) when requested by the user, executing phases strictly in sequence.
+1. Work in approved phase batches (typically 2-3 related phases at a time) when requested by the user, executing phases strictly in sequence. Note: per explicit user override after Phase 12, Phases 13-15 and 17-18 were completed and verified before a single final commit and push (with Phase 16 Playwright screenshots skipped for manual user upload).
 2. At the start of a phase or batch, show a short plan: the test names you will write and the files you will create. Then execute.
 3. At the end of a phase or batch: run the full test suite (with coverage), linter and build; show the real output summary (never claim a result you did not see); show `git log --oneline`; append an entry to docs/AI_USAGE_LOG.md.
 4. Once all tests, coverage gates, linter and build pass at the end of an approved batch, run `git push` automatically. Never force-push. Never rewrite history that was already pushed.

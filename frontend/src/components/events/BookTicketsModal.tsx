@@ -139,6 +139,7 @@ function BookingFormView({
             id={qtyInputId}
             type="text"
             inputMode="numeric"
+            data-autofocus="true"
             value={qtyInput}
             aria-invalid={validationError ? 'true' : undefined}
             aria-describedby={displayError ? errorId : undefined}

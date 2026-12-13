@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useEvents } from '../hooks/useEvents';
 import type { Event, EventSearchParams } from '../types/api';
 import { filtersToSearchParams, parseSearchParamsToFilters } from '../utils/eventFilters';
@@ -41,6 +42,7 @@ function EventsSkeletonGrid() {
 }
 
 export function DashboardPage({ now }: DashboardPageProps) {
+  useDocumentTitle('Events');
   const { isAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [bookingEventId, setBookingEventId] = useState<string | null>(null);

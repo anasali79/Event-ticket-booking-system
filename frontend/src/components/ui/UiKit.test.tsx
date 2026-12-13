@@ -96,5 +96,6 @@ describe('UI Kit primitives', () => {
 
     await user.click(screen.getByRole('button', { name: 'Trigger toast' }));
     expect(screen.getByText('Tickets booked')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toHaveClass('h-11', 'w-11');
   });
 });

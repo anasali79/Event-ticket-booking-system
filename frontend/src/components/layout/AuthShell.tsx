@@ -10,8 +10,11 @@ export function AuthShell({ title, children }: AuthShellProps) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-paper px-4 py-10 text-ink">
       <div className="w-full max-w-auth">
-        <div className="mb-6">
-          <Link to="/" className="font-display text-2xl font-bold text-ink">
+        <div className="mb-4">
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] items-center font-display text-2xl font-bold text-ink"
+          >
             Box Office
           </Link>
         </div>

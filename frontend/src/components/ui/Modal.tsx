@@ -27,10 +27,13 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const dialog = dialogRef.current;
     if (dialog) {
+      const preferred = dialog.querySelector<HTMLElement>(
+        '[data-autofocus="true"]:not([disabled]), [autofocus]:not([disabled])',
+      );
       const focusables = getFocusableElements(dialog);
-      const first = focusables[0];
-      if (first) {
-        first.focus();
+      const target = preferred ?? focusables[0];
+      if (target) {
+        target.focus();
       } else {
         dialog.focus();
       }
@@ -86,7 +89,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-dialog-enter relative z-10 w-full max-w-lg rounded-ticket border border-rule bg-stock p-6 text-ink"
+        className="animate-dialog-enter relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-ticket border border-rule bg-stock p-6 text-ink"
       >
         <div className="flex items-start justify-between gap-4 border-b border-rule pb-4">
           <h2 id={titleId} className="font-display text-xl font-bold text-ink">

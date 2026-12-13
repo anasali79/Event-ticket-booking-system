@@ -112,3 +112,68 @@ This log records AI assistance phase by phase for transparency and reflection.
 - **What AI generated**: Shared centred `AuthShell`, `LoginPage` and `RegisterPage` forms with live password checklist, show/hide toggle, inline 401/409 handling, and `vitest-axe` accessibility tests.
 - **What I reviewed or changed**: Moved `data-met` attributes directly onto checklist text nodes to match RTL queries cleanly, verified `{ name, email, password }` payload omits `role`, and confirmed zero `vitest-axe` violations and zero `sloplint` warnings across all 31 files.
 - **What I learned**: Placing `noValidate` on auth forms ensures custom accessible inline error messages and `aria-describedby` associations appear predictably across browsers.
+
+
+## Phase 11 — Dashboard & Search/Filter UI
+
+- **Phase**: Phase 11 — Dashboard upcoming programme and URL-synced search/filters
+- **Date**: 2026-12-13
+- **What AI generated**: Delegated via `tdd-frontend-engineer`: `PerforatedTicket`, `EventTicket`, `EventProgramme`, `SearchFilters`, `eventFilters.ts`, `useEvents`, `DashboardPage`, and Vitest + `vitest-axe` suites.
+- **What I reviewed or changed**: Verified injected `now` clock checks for `Event started` vs `Sold out`, 300ms debounced text/price inputs with fake timers, URL query-param synchronization, stale-request suppression, and extracted shared `PerforatedTicket` shell.
+- **What I learned**: Injecting `now` into UI date-grouping and ticket components keeps date-boundary tests deterministic across timezones.
+
+## Phase 12 — Booking Modal UI
+
+- **Phase**: Phase 12 — `BookTicketsModal` and `BookingConfirmationTicket`
+- **Date**: 2026-12-13
+- **What AI generated**: `bookingValidation.ts`, `BookTicketsModal`, `BookingConfirmationTicket`, Dashboard booking integration, and Vitest + `vitest-axe` suites.
+- **What I reviewed or changed**: Verified live minor-unit INR total (`19.99 * 3 = ₹59.97`), double-submit guard, immediate dashboard `seatsAvailable` update on confirmation, `409 INSUFFICIENT_SEATS` / `EVENT_ALREADY_STARTED` refresh handling, and extracted `BookingConfirmationTicket`.
+- **What I learned**: Mirroring backend integer-paise calculation on the frontend prevents total mismatch before and after booking confirmation.
+
+## Phase 13 — My Bookings UI
+
+- **Phase**: Phase 13 — `MyBookingsPage`, `BookingTicket`, and `CancelBookingModal`
+- **Date**: 2026-12-13
+- **What AI generated**: Delegated via `tdd-frontend-engineer`: `BookingTicket`, `CancelBookingModal`, `useMyBookings`, `MyBookingsPage`, and 21 Vitest + `vitest-axe` tests.
+- **What I reviewed or changed**: Verified newest-first sorting, `Void` cancelled ticket stub styling, conditional `Cancel booking` visibility (`confirmed && canCancel && !isPast(dateTime, now)`), `All / Confirmed / Cancelled` filter chips, and in-place cancellation + `409` list refresh.
+- **What I learned**: Reusing `PerforatedTicket` across Dashboard and My Bookings keeps the visual motif consistent while isolating cancellation confirmation rules.
+
+## Phase 14 — Admin Events UI
+
+- **Phase**: Phase 14 — `AdminEventsPage`, `EventFormModal`, `AddSeatsModal`, and `DeleteEventModal`
+- **Date**: 2026-12-13
+- **What AI generated**: Delegated via `tdd-frontend-engineer`: `eventValidation.ts`, `useAdminEvents`, `EventFormModal` (create + partial PUT), `AddSeatsModal`, `DeleteEventModal`, `AdminEventsPage` (desktop table + mobile cards), and 21 Vitest + `vitest-axe` tests.
+- **What I reviewed or changed**: Verified `eventCode` auto-uppercase, `seatsAvailable` read-only on edit, partial `PUT` sending changed fields only, inline `409 DUPLICATE_EVENT_CODE` error under `eventCode`, and `409 EVENT_HAS_BOOKINGS` explanation on delete.
+- **What I learned**: Computing a shallow diff against initial event values ensures partial `PUT` requests never accidentally re-validate unchanged past `dateTime` or touch `seatsAvailable`.
+
+## Phase 15 — Design Polish, Dark Mode, Accessibility & Responsiveness
+
+- **Phase**: Phase 15 — Favicon, `[data-theme="dark"]`, `useDocumentTitle`, touch targets, and anti-slop cleanup
+- **Date**: 2026-12-13
+- **What AI generated**: `public/favicon.svg`, `ThemeContext`/`useTheme` + dark mode tokens, `useDocumentTitle`, modal `[data-autofocus="true"]` support, `44px` touch target updates, and 120-test + `vitest-axe` + `sloplint` checks.
+- **What I reviewed or changed**: Pruned the decorative `<Search />` adornment from the search input (`SearchFilters.tsx`), fixed 320px horizontal overflow risks (`min-w-0`, `break-all`), and confirmed `0 FAIL, 0 REFLEX, 0 WARN` in Hallmark `sloplint`.
+- **What I learned**: Checking JSDOM `vitest-axe` across every modal and page alongside static `sloplint` catches missing accessible labels, focus-trap gaps, and redundant adornments early.
+
+## Phase 16 — Playwright E2E & Screenshots
+
+- **Phase**: Phase 16 — Skipped by user request
+- **Date**: 2026-12-13
+- **What AI generated**: None retained (uninstalled temporary `@playwright/test` dependency after user opted to capture and add screenshots manually).
+- **What I reviewed or changed**: Kept `docs/screenshots/.gitkeep` intact for manual screenshot upload.
+- **What I learned**: Pausing optional tooling promptly when the user wants manual control keeps `package.json` lean and avoids unused dependencies.
+
+## Phase 17 — Production Configuration & Deployment Guide
+
+- **Phase**: Phase 17 — Multi-origin CORS, `trust proxy`, `render.yaml`, `vercel.json`, and `docs/DEPLOYMENT.md`
+- **Date**: 2026-12-13
+- **What AI generated**: Delegated via `tdd-backend-engineer`: `parseCorsOrigins`, `trust proxy` configuration + tests in `backend/tests/unit/app.test.ts`, `render.yaml`, `frontend/vercel.json`, and `docs/DEPLOYMENT.md`.
+- **What I reviewed or changed**: Updated `render.yaml` `buildCommand` to `npm ci --include=dev && npm run build` so `tsc` and `tsx` remain available when `NODE_ENV=production` is set, and verified all 222 backend tests stayed at 100.00% coverage.
+- **What I learned**: Platforms that inject `NODE_ENV=production` during the build step skip `devDependencies` on `npm ci` unless `--include=dev` is passed explicitly.
+
+## Phase 18 — README & Final Audit
+
+- **Phase**: Phase 18 — Root `README.md`, regenerated `docs/TEST_REPORT.md`, and final verification audit
+- **Date**: 2026-12-13
+- **What AI generated**: Populated `README.md` with architecture Mermaid diagram, setup instructions, real backend/frontend test report summaries, real TDD commit hashes, API table, design decisions, and structured `My AI Usage` template; re-ran `npm run test:report` and full audit checks.
+- **What I reviewed or changed**: Verified zero missing `Co-authored-by` trailers, zero tracked `.env`/secrets, untouched `prompts/` directory, and left `My AI Usage` correction/reflection subsections clearly marked for personal author review.
+- **What I learned**: Running fresh `lint`, `build`, and `test:report` after the final code change ensures every number in `README.md` and `docs/TEST_REPORT.md` matches the exact repository state.

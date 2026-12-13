@@ -6,6 +6,7 @@ import { AuthShell } from '../components/layout/AuthShell';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 interface RegisterErrors {
   name?: string;
@@ -17,6 +18,7 @@ interface RegisterErrors {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function RegisterPage() {
+  useDocumentTitle('Create account');
   const { isAuthenticated, register } = useAuth();
   const navigate = useNavigate();
 
@@ -127,7 +129,7 @@ export function RegisterPage() {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-stub hover:text-ink"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-stub hover:text-ink"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -168,9 +170,12 @@ export function RegisterPage() {
           Create account
         </Button>
 
-        <p className="mt-2 text-sm text-muted">
-          Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-accent underline underline-offset-4">
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+          <span>Already have an account?</span>
+          <Link
+            to="/login"
+            className="inline-flex min-h-[44px] items-center font-semibold text-accent underline underline-offset-4"
+          >
             Sign in
           </Link>
         </p>

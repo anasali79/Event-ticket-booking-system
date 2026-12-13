@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '../types/api';
-import { clearSession, getToken, getUser, setToken, setUser } from './storage';
+import {
+  clearSession,
+  getTheme,
+  getToken,
+  getUser,
+  setTheme,
+  setToken,
+  setUser,
+} from './storage';
 
 const sampleUser: User = {
   id: 'u-1',
@@ -51,7 +59,22 @@ describe('storage utilities', () => {
     expect(() => setToken('abc')).not.toThrow();
     expect(() => setUser(sampleUser)).not.toThrow();
     expect(() => clearSession()).not.toThrow();
+    expect(() => setTheme('dark')).not.toThrow();
     expect(getToken()).toBeNull();
     expect(getUser()).toBeNull();
+    expect(getTheme()).toBeNull();
+  });
+
+  it('should store and retrieve valid theme preferences and reject invalid values', () => {
+    expect(getTheme()).toBeNull();
+
+    setTheme('dark');
+    expect(getTheme()).toBe('dark');
+
+    setTheme('light');
+    expect(getTheme()).toBe('light');
+
+    localStorage.setItem('box_office_theme', 'sepia');
+    expect(getTheme()).toBeNull();
   });
 });

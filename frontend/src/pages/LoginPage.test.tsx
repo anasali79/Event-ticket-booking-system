@@ -30,10 +30,13 @@ describe('LoginPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('should render email, password, Sign in button, Register link, and pass axe accessibility audit', async () => {
+  it('should render email, password, Sign in button, Register link, set document title, autofocus email, and pass axe accessibility audit', async () => {
     const { container } = renderLogin();
 
-    expect(screen.getByLabelText(/email/i)).toHaveAttribute('autocomplete', 'email');
+    expect(document.title).toBe('Sign in | Box Office');
+    const emailInput = screen.getByLabelText(/email/i);
+    expect(emailInput).toHaveFocus();
+    expect(emailInput).toHaveAttribute('autocomplete', 'email');
     expect(screen.getByLabelText(/password/i)).toHaveAttribute('autocomplete', 'current-password');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /create account/i })).toHaveAttribute('href', '/register');

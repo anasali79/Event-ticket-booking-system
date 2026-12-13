@@ -1,4 +1,4 @@
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { EVENT_CATEGORIES, type EventCategory, type EventSearchParams } from '../../types/api';
 import {
@@ -224,7 +224,6 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
           placeholder="Search event name"
           value={draft.name}
           onChange={(event) => handleDebouncedFieldChange('name', event.target.value)}
-          rightAdornment={<Search className="h-4 w-4 text-muted" aria-hidden="true" />}
         />
 
         <Input
@@ -236,7 +235,7 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
           onChange={(event) => handleDebouncedFieldChange('venue', event.target.value)}
         />
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={categoryId} className="text-sm font-semibold text-ink">
             Category
           </label>
@@ -247,7 +246,7 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
             onChange={(event) =>
               handleImmediateFieldChange('category', event.target.value as EventCategory | '')
             }
-            className="min-h-[44px] w-full rounded-control border border-field-edge bg-stock px-3 py-2 text-base text-ink transition-[border-color] duration-micro ease-out"
+            className="min-h-[44px] w-full min-w-0 rounded-control border border-field-edge bg-stock px-3 py-2 text-base text-ink transition-[border-color] duration-micro ease-out"
           >
             <option value="">All categories</option>
             {EVENT_CATEGORIES.map((category) => (
@@ -258,7 +257,7 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-w-0 grid-cols-2 gap-3">
           <Input
             label="Min price (₹)"
             name="minPrice"
@@ -323,16 +322,16 @@ export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
           {activeChips.map((chip) => (
             <li
               key={chip.key}
-              className="inline-flex items-center gap-1.5 rounded-control border border-rule bg-stub px-3 py-1 text-sm text-ink"
+              className="inline-flex min-h-[44px] max-w-full min-w-0 items-center gap-1 rounded-control border border-rule bg-stub pl-3 pr-0.5 text-sm text-ink"
             >
-              <span>{chip.label}</span>
+              <span className="min-w-0 break-words">{chip.label}</span>
               <button
                 type="button"
                 aria-label={chip.removeLabel}
                 onClick={() => handleRemoveChip(chip.key)}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-control text-muted hover:bg-stock hover:text-ink"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-stock hover:text-ink"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </li>
           ))}

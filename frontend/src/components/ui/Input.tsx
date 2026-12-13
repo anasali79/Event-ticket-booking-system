@@ -18,18 +18,18 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ');
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={inputId} className="text-sm font-semibold text-ink">
         {label}
       </label>
-      <div className="relative flex items-center">
+      <div className="relative flex min-w-0 items-center">
         <input
           ref={ref}
           id={inputId}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy || undefined}
           className={[
-            'min-h-[44px] w-full rounded-control border bg-stock px-3 py-2 text-base text-ink',
+            'min-h-[44px] w-full min-w-0 rounded-control border bg-stock px-3 py-2 text-base text-ink',
             'placeholder:text-muted transition-[border-color] duration-micro ease-out',
             error ? 'border-cancelled' : 'border-field-edge',
             rightAdornment ? 'pr-12' : '',
@@ -40,7 +40,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           {...rest}
         />
         {rightAdornment ? (
-          <div className="absolute right-1.5 flex items-center">{rightAdornment}</div>
+          <div className="absolute right-0.5 flex items-center">{rightAdornment}</div>
         ) : null}
       </div>
       {hint ? (

@@ -98,6 +98,7 @@ describe('BookTicketsModal', () => {
     const increaseBtn = screen.getByRole('button', { name: /increase/i });
     const qtyInput = screen.getByLabelText(/number of tickets/i);
 
+    expect(qtyInput).toHaveFocus();
     expect(qtyInput).toHaveValue('1');
     expect(decreaseBtn).toBeDisabled();
     expect(increaseBtn).toBeEnabled();
