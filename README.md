@@ -173,7 +173,7 @@ Generated directly from Jest JSON/coverage output in [docs/TEST_REPORT.md](docs/
 
 ### Frontend (`27/27` Test Files, `126/126` Tests — `PASS`)
 - Includes `vitest-axe` accessibility audits across `HomePage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `MyBookingsPage`, `AdminEventsPage`, modals, `Navbar`, and error pages.
-- **V8 Coverage**: `94.90%` Statements | `90.86%` Branches | `92.71%` Functions | `94.90%` Lines.
+- **V8 Coverage**: `95.23%` Statements | `90.79%` Branches | `93.62%` Functions | `95.23%` Lines.
 - **Hallmark `sloplint`**: `0 FAIL, 0 REFLEX, 0 WARN` across 59 source files.
 
 See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for the full suite-by-suite breakdown.

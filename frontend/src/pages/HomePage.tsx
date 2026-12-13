@@ -199,35 +199,33 @@ export function HomePage() {
   const [activeMomentIndex, setActiveMomentIndex] = useState(0);
   const [selectedPassId, setSelectedPassId] = useState<string>('free');
 
-  const momentRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const momentsSectionRef = useRef<HTMLElement | null>(null);
+  const lastScrollMomentRef = useRef(0);
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const rawIndex = entry.target.getAttribute('data-moment-index');
-            const parsed = rawIndex ? Number(rawIndex) : NaN;
-            if (!Number.isNaN(parsed)) {
-              setActiveMomentIndex(parsed);
-            }
-          }
-        }
-      },
-      { rootMargin: '-32% 0px -48% 0px', threshold: 0.1 },
-    );
-
-    for (const node of momentRefs.current) {
-      if (node) {
-        observer.observe(node);
+    const handleScroll = () => {
+      const section = momentsSectionRef.current;
+      if (!section || window.innerWidth < 1024) {
+        return;
       }
-    }
+      const rect = section.getBoundingClientRect();
+      const scrollable = section.offsetHeight - window.innerHeight;
+      if (scrollable <= 0) {
+        return;
+      }
+      const rawProgress = Math.min(Math.max(-rect.top / scrollable, 0), 0.999);
+      const bucket = Math.min(
+        BOOKING_MOMENTS.length - 1,
+        Math.floor(rawProgress * BOOKING_MOMENTS.length),
+      );
+      if (bucket !== lastScrollMomentRef.current) {
+        lastScrollMomentRef.current = bucket;
+        setActiveMomentIndex(bucket);
+      }
+    };
 
-    return () => observer.disconnect();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   const activeShow =
@@ -403,35 +401,17 @@ export function HomePage() {
 
         <div aria-hidden="true" className="relative overflow-hidden">
           <div className="hum-torn-top h-10 bg-hill-1" />
-          <div className="border-t-4 border-mint-deep bg-mint/45 px-4 py-3">
-            <div className="mx-auto flex max-w-container flex-wrap items-center justify-between gap-3 text-xs font-semibold text-accent-ink">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-accent ring-1 ring-ink/20" />
-                Live INR pricing
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-accent-3 ring-1 ring-ink/20" />
-                Zero overselling
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-accent-2 ring-1 ring-ink/20" />
-                Instant void release
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-sand ring-1 ring-ink/20" />
-                Local timezone display
-              </span>
-            </div>
-          </div>
+          <div className="h-5 border-t-4 border-mint-deep bg-mint/45" />
         </div>
       </section>
 
       <section
         id="four-moments"
+        ref={momentsSectionRef}
         aria-labelledby="four-moments-heading"
-        className="hum-band py-16 sm:py-24"
+        className="hum-band py-16 sm:py-24 lg:min-h-[250vh] lg:py-0"
       >
-        <div className="mx-auto max-w-container px-4 sm:px-8">
+        <div className="mx-auto max-w-container px-4 sm:px-8 lg:sticky lg:top-20 lg:py-14">
           <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
             <div className="lg:col-span-6">
               <h2
@@ -449,8 +429,8 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-            <div className="lg:sticky lg:top-24 lg:col-span-6">
+          <div className="mt-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-6">
               <div className="hum-surface rounded-card border border-rule p-5 sm:p-6">
                 <div
                   role="group"
@@ -515,32 +495,37 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-6 lg:col-span-6 lg:gap-10">
-              {BOOKING_MOMENTS.map((moment, index) => {
-                const isActive = index === activeMomentIndex;
-                return (
-                  <button
-                    key={moment.id}
-                    ref={(el) => {
-                      momentRefs.current[index] = el;
-                    }}
-                    type="button"
-                    data-moment-index={index}
-                    onClick={() => setActiveMomentIndex(index)}
-                    className={[
-                      'w-full rounded-card border-l-4 px-5 py-6 text-left',
-                      'motion-safe:transition-[opacity,border-color,background-color] duration-short ease-snap motion-reduce:transition-none',
-                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                      isActive
-                        ? 'border-accent bg-stock opacity-100 shadow-card'
-                        : 'border-rule bg-transparent opacity-60 hover:bg-stock/60 hover:opacity-90',
-                    ].join(' ')}
-                  >
-                    <h3 className="font-display text-2xl font-semibold text-ink">{moment.title}</h3>
-                    <p className="mt-2 text-base text-ink-2">{moment.description}</p>
-                  </button>
-                );
-              })}
+            <div className="lg:col-span-5 lg:col-start-8">
+              <div className="relative min-h-[200px] overflow-hidden sm:min-h-[180px]">
+                {BOOKING_MOMENTS.map((moment, index) => {
+                  const isActive = index === activeMomentIndex;
+                  const positionClasses =
+                    index < activeMomentIndex
+                      ? '-translate-y-12 opacity-0 pointer-events-none'
+                      : index > activeMomentIndex
+                        ? 'translate-y-12 opacity-0 pointer-events-none'
+                        : 'translate-y-0 opacity-100';
+
+                  return (
+                    <div
+                      key={moment.id}
+                      aria-hidden={!isActive}
+                      className={[
+                        'absolute inset-0 flex flex-col justify-center',
+                        'motion-safe:transition-[opacity,transform] duration-long ease-snap motion-reduce:transition-none',
+                        positionClasses,
+                      ].join(' ')}
+                    >
+                      <h3 className="font-display text-2xl font-semibold text-ink sm:text-3xl">
+                        {moment.title}
+                      </h3>
+                      <p className="mt-3 text-base leading-relaxed text-ink-2">
+                        {moment.description}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -70,6 +70,11 @@ describe('HomePage', () => {
       ]),
     );
 
+    expect(screen.queryByText('Live INR pricing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zero overselling')).not.toBeInTheDocument();
+    expect(screen.queryByText('Instant void release')).not.toBeInTheDocument();
+    expect(screen.queryByText('Local timezone display')).not.toBeInTheDocument();
+
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });
@@ -98,11 +103,44 @@ describe('HomePage', () => {
     expect(screen.getByText('Total for 1 ticket')).toBeInTheDocument();
   });
 
-  it('should switch four booking moments and dark band pass tiers interactively', async () => {
+  it('should switch four booking moments one at a time via tabs, scroll progression, and dark band tiers', async () => {
     const user = userEvent.setup();
-    renderHomePage(false);
+    const { container } = renderHomePage(false);
 
     expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    const firstSlide = screen.getByText('Search the programme').closest('[aria-hidden]');
+    const secondSlide = screen.getByText('Lock available seats').closest('[aria-hidden]');
+    expect(firstSlide).toHaveAttribute('aria-hidden', 'false');
+    expect(firstSlide).toHaveClass('translate-y-0', 'opacity-100');
+    expect(secondSlide).toHaveAttribute('aria-hidden', 'true');
+    expect(secondSlide).toHaveClass('translate-y-12', 'opacity-0');
+
+    // Simulate desktop scroll across Band 2 (#four-moments)
+    const section = container.querySelector('#four-moments') as HTMLElement;
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    Object.defineProperty(section, 'offsetHeight', { value: 2000, configurable: true });
+    section.getBoundingClientRect = () =>
+      ({
+        top: -420,
+        bottom: 1580,
+        height: 2000,
+        width: 1280,
+        left: 0,
+        right: 1280,
+        x: 0,
+        y: -420,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(firstSlide).toHaveClass('-translate-y-12', 'opacity-0');
+    expect(secondSlide).toHaveClass('translate-y-0', 'opacity-100');
+
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
 
