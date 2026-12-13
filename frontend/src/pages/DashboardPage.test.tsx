@@ -1,8 +1,8 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import * as eventsApi from '../api/events';
 import { ToastProvider } from '../components/ui/Toast';
@@ -65,10 +65,6 @@ describe('DashboardPage', () => {
     vi.restoreAllMocks();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it('should show loading skeletons with aria-busy, load events via listEventsApi, show result count, and pass axe audit', async () => {
     let resolveList!: (events: Event[]) => void;
     const listSpy = vi.spyOn(eventsApi, 'listEventsApi').mockImplementation(
@@ -124,8 +120,7 @@ describe('DashboardPage', () => {
   });
 
   it('should ignore stale responses so only the latest search request wins', async () => {
-    vi.useFakeTimers();
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
 
     vi.spyOn(eventsApi, 'listEventsApi').mockResolvedValue([
       makeEvent({ id: 'evt-init', name: 'Initial Event Listing' }),
@@ -149,8 +144,8 @@ describe('DashboardPage', () => {
       );
 
     renderDashboard('/', fixedNow);
-    await act(async () => {
-      await Promise.resolve();
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Initial Event Listing' })).toBeInTheDocument();
     });
 
     await user.selectOptions(screen.getByLabelText(/category/i), 'concert');
@@ -201,11 +196,8 @@ describe('DashboardPage', () => {
 
     renderDashboard('/?name=Nonexistent', fixedNow);
 
-    await waitFor(() => {
-      expect(screen.getByText('No events match these filters.')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    const emptyTitle = await screen.findByRole('heading', { name: 'No events match these filters.' });
+    await user.click(within(emptyTitle.parentElement!).getByRole('button', { name: 'Clear filters' }));
 
     await waitFor(() => {
       expect(screen.getByText('No upcoming events are listed right now.')).toBeInTheDocument();

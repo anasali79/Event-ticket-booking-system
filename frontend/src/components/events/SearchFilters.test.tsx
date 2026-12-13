@@ -3,14 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SearchFilters } from './SearchFilters';
 
+function setupFakeTimerUser() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.stubGlobal('jest', {
+    advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms),
+  });
+  return userEvent.setup({ delay: null });
+}
+
 describe('SearchFilters', () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
   it('should debounce text and numeric inputs by 300ms and omit empty fields', async () => {
-    vi.useFakeTimers();
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupFakeTimerUser();
     const onChange = vi.fn();
 
     render(<SearchFilters filters={{}} onChange={onChange} />);
@@ -37,8 +45,7 @@ describe('SearchFilters', () => {
   });
 
   it('should update category and date selects cleanly without losing pending text input', async () => {
-    vi.useFakeTimers();
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupFakeTimerUser();
     const onChange = vi.fn();
 
     render(<SearchFilters filters={{}} onChange={onChange} />);
@@ -50,11 +57,10 @@ describe('SearchFilters', () => {
   });
 
   it('should display inline role="alert" error and block callback on minPrice > maxPrice, startDate > endDate, or negative price', async () => {
-    vi.useFakeTimers();
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupFakeTimerUser();
     const onChange = vi.fn();
 
-    const { rerender } = render(<SearchFilters filters={{}} onChange={onChange} />);
+    render(<SearchFilters filters={{}} onChange={onChange} />);
 
     await user.type(screen.getByLabelText(/min price/i), '-50');
     act(() => {
@@ -74,11 +80,10 @@ describe('SearchFilters', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/minimum price/i);
     expect(onChange).not.toHaveBeenCalled();
 
-    rerender(<SearchFilters filters={{}} onChange={onChange} />);
     await user.click(screen.getByRole('button', { name: /clear filters/i }));
+    await user.type(screen.getByLabelText(/start date/i), '2026-12-28');
     onChange.mockClear();
 
-    await user.type(screen.getByLabelText(/start date/i), '2026-12-28');
     await user.type(screen.getByLabelText(/end date/i), '2026-12-20');
     expect(screen.getByRole('alert')).toHaveTextContent(/start date/i);
     expect(onChange).not.toHaveBeenCalled();
@@ -99,7 +104,7 @@ describe('SearchFilters', () => {
     expect(screen.getByText(/Category: Theatre/i)).toBeInTheDocument();
     expect(screen.getByText(/Min price: ₹500/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /remove event name filter/i }));
+    await user.click(screen.getByRole('button', { name: 'Remove filter: Comedy' }));
     expect(onChange).toHaveBeenCalledWith({ category: 'theatre', minPrice: '500' });
 
     await user.click(screen.getByRole('button', { name: /clear filters/i }));

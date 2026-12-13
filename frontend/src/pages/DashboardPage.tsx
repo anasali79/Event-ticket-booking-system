@@ -1,7 +1,118 @@
-export function DashboardPage() {
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { EventProgramme } from '../components/events/EventProgramme';
+import { SearchFilters } from '../components/events/SearchFilters';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Skeleton } from '../components/ui/Skeleton';
+import { useAuth } from '../hooks/useAuth';
+import { useEvents } from '../hooks/useEvents';
+import type { Event, EventSearchParams } from '../types/api';
+import { filtersToSearchParams, parseSearchParamsToFilters } from '../utils/eventFilters';
+
+export interface DashboardPageProps {
+  now?: Date;
+}
+
+function EventsSkeletonGrid() {
   return (
-    <section>
-      <h1 className="font-display text-2xl font-bold text-ink">Upcoming events</h1>
+    <div aria-busy="true" aria-label="Loading events" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {[0, 1, 2, 3].map((slot) => (
+        <div
+          key={slot}
+          className="flex flex-col gap-3 rounded-ticket border border-rule bg-stock p-5 sm:flex-row"
+        >
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+          <div className="space-y-3 sm:w-48">
+            <Skeleton className="h-6 w-24" />
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DashboardPage({ now }: DashboardPageProps) {
+  const { isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSelectedEvent] = useState<Event | null>(null);
+
+  const filters = useMemo(() => parseSearchParamsToFilters(searchParams), [searchParams]);
+  const { events, isLoading, error, hasFilters, retry } = useEvents(filters);
+
+  const handleFiltersChange = useCallback(
+    (nextFilters: EventSearchParams) => {
+      setSearchParams(filtersToSearchParams(nextFilters), { replace: true });
+    },
+    [setSearchParams],
+  );
+
+  const handleClearFilters = useCallback(() => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+  }, [setSearchParams]);
+
+  const resultCountText = events.length === 1 ? '1 event' : `${events.length} events`;
+
+  return (
+    <section aria-labelledby="dashboard-heading" className="flex flex-col gap-6">
+      <h1 id="dashboard-heading" className="font-display text-2xl font-bold text-ink">
+        Upcoming events
+      </h1>
+
+      <SearchFilters filters={filters} onChange={handleFiltersChange} />
+
+      {isLoading ? (
+        <EventsSkeletonGrid />
+      ) : error ? (
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-4 rounded-ticket border border-cancelled-border bg-cancelled-bg p-5"
+        >
+          <p className="text-base font-semibold text-cancelled">{error}</p>
+          <Button variant="secondary" onClick={retry}>
+            Retry
+          </Button>
+        </div>
+      ) : events.length === 0 ? (
+        hasFilters ? (
+          <EmptyState
+            title="No events match these filters."
+            action={
+              <Button variant="secondary" onClick={handleClearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="No upcoming events are listed right now."
+            action={
+              isAdmin ? (
+                <Link
+                  to="/admin/events"
+                  className="inline-flex min-h-[44px] items-center rounded-control border border-field-edge bg-stock px-4 py-2 text-base font-semibold text-ink hover:bg-stub"
+                >
+                  Create event
+                </Link>
+              ) : undefined
+            }
+          />
+        )
+      ) : (
+        <>
+          <p className="tabular-nums text-sm font-semibold text-muted" aria-live="polite">
+            {resultCountText}
+          </p>
+          <EventProgramme events={events} onBook={(event) => setSelectedEvent(event)} now={now} />
+        </>
+      )}
     </section>
   );
 }

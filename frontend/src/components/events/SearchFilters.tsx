@@ -1,0 +1,337 @@
+import { Search, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { EVENT_CATEGORIES, type EventCategory, type EventSearchParams } from '../../types/api';
+import {
+  CATEGORY_LABELS,
+  filtersEqual,
+  sanitizeEventFilters,
+  validateEventFilters,
+} from '../../utils/eventFilters';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+
+export interface SearchFiltersProps {
+  filters: EventSearchParams;
+  onChange: (nextFilters: EventSearchParams) => void;
+}
+
+interface FilterDraft {
+  name: string;
+  venue: string;
+  category: EventCategory | '';
+  startDate: string;
+  endDate: string;
+  minPrice: string;
+  maxPrice: string;
+}
+
+function toDraft(filters: EventSearchParams): FilterDraft {
+  return {
+    name: filters.name ?? '',
+    venue: filters.venue ?? '',
+    category: filters.category ?? '',
+    startDate: filters.startDate ?? '',
+    endDate: filters.endDate ?? '',
+    minPrice: filters.minPrice !== undefined ? String(filters.minPrice) : '',
+    maxPrice: filters.maxPrice !== undefined ? String(filters.maxPrice) : '',
+  };
+}
+
+function toParams(draft: FilterDraft): EventSearchParams {
+  return sanitizeEventFilters({
+    name: draft.name,
+    venue: draft.venue,
+    category: draft.category,
+    startDate: draft.startDate,
+    endDate: draft.endDate,
+    minPrice: draft.minPrice,
+    maxPrice: draft.maxPrice,
+  });
+}
+
+interface FilterChipItem {
+  key: keyof FilterDraft;
+  label: string;
+  removeLabel: string;
+}
+
+function buildActiveChips(filters: EventSearchParams): FilterChipItem[] {
+  const cleaned = sanitizeEventFilters(filters);
+  const chips: FilterChipItem[] = [];
+
+  if (cleaned.name) {
+    chips.push({
+      key: 'name',
+      label: `Name: ${cleaned.name}`,
+      removeLabel: `Remove filter: ${cleaned.name}`,
+    });
+  }
+  if (cleaned.venue) {
+    chips.push({
+      key: 'venue',
+      label: `Venue: ${cleaned.venue}`,
+      removeLabel: `Remove filter: ${cleaned.venue}`,
+    });
+  }
+  if (cleaned.category) {
+    chips.push({
+      key: 'category',
+      label: `Category: ${CATEGORY_LABELS[cleaned.category]}`,
+      removeLabel: `Remove filter: ${CATEGORY_LABELS[cleaned.category]}`,
+    });
+  }
+  if (cleaned.startDate) {
+    chips.push({
+      key: 'startDate',
+      label: `From: ${cleaned.startDate}`,
+      removeLabel: `Remove filter: from ${cleaned.startDate}`,
+    });
+  }
+  if (cleaned.endDate) {
+    chips.push({
+      key: 'endDate',
+      label: `To: ${cleaned.endDate}`,
+      removeLabel: `Remove filter: to ${cleaned.endDate}`,
+    });
+  }
+  if (cleaned.minPrice !== undefined) {
+    chips.push({
+      key: 'minPrice',
+      label: `Min price: ₹${cleaned.minPrice}`,
+      removeLabel: `Remove filter: minimum ₹${cleaned.minPrice}`,
+    });
+  }
+  if (cleaned.maxPrice !== undefined) {
+    chips.push({
+      key: 'maxPrice',
+      label: `Max price: ₹${cleaned.maxPrice}`,
+      removeLabel: `Remove filter: maximum ₹${cleaned.maxPrice}`,
+    });
+  }
+
+  return chips;
+}
+
+export function SearchFilters({ filters, onChange }: SearchFiltersProps) {
+  const categoryId = useId();
+  const [draft, setDraft] = useState<FilterDraft>(() => toDraft(filters));
+  const draftRef = useRef<FilterDraft>(draft);
+  const lastExternalRef = useRef<EventSearchParams>(sanitizeEventFilters(filters));
+  const debounceTimerRef = useRef<number | null>(null);
+
+  const clearDebounce = () => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    const incoming = sanitizeEventFilters(filters);
+    if (!filtersEqual(incoming, lastExternalRef.current)) {
+      clearDebounce();
+      lastExternalRef.current = incoming;
+      const nextDraft = toDraft(incoming);
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
+    }
+  }, [filters]);
+
+  useEffect(() => () => clearDebounce(), []);
+
+  const validationError = validateEventFilters(toParams(draft));
+
+  const commitDraft = (nextDraft: FilterDraft) => {
+    const nextParams = toParams(nextDraft);
+    if (validateEventFilters(nextParams)) {
+      return;
+    }
+    lastExternalRef.current = nextParams;
+    onChange(nextParams);
+  };
+
+  const handleDebouncedFieldChange = (field: 'name' | 'venue' | 'minPrice' | 'maxPrice', value: string) => {
+    const nextDraft: FilterDraft = { ...draftRef.current, [field]: value };
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+
+    clearDebounce();
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      commitDraft(draftRef.current);
+    }, 300);
+  };
+
+  const handleImmediateFieldChange = <K extends 'category' | 'startDate' | 'endDate'>(
+    field: K,
+    value: FilterDraft[K],
+  ) => {
+    const nextDraft: FilterDraft = { ...draftRef.current, [field]: value };
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+
+    clearDebounce();
+    commitDraft(nextDraft);
+  };
+
+  const handleRemoveChip = (key: keyof FilterDraft) => {
+    const nextDraft: FilterDraft = { ...draftRef.current, [key]: '' };
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+
+    clearDebounce();
+    const nextParams = toParams(nextDraft);
+    lastExternalRef.current = nextParams;
+    onChange(nextParams);
+  };
+
+  const handleClearFilters = () => {
+    clearDebounce();
+    const emptyDraft = toDraft({});
+    draftRef.current = emptyDraft;
+    setDraft(emptyDraft);
+    lastExternalRef.current = {};
+    onChange({});
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    clearDebounce();
+    commitDraft(draftRef.current);
+  };
+
+  const activeChips = buildActiveChips(filters);
+  const hasAnyDraftInput = Object.values(draft).some((value) => value !== '');
+
+  return (
+    <form
+      noValidate
+      aria-label="Filter events"
+      onSubmit={handleSubmit}
+      className="rounded-ticket border border-rule bg-stock p-4 sm:p-5"
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Input
+          label="Event name"
+          name="name"
+          type="search"
+          placeholder="Search event name"
+          value={draft.name}
+          onChange={(event) => handleDebouncedFieldChange('name', event.target.value)}
+          rightAdornment={<Search className="h-4 w-4 text-muted" aria-hidden="true" />}
+        />
+
+        <Input
+          label="Venue"
+          name="venue"
+          type="text"
+          placeholder="Search venue or city"
+          value={draft.venue}
+          onChange={(event) => handleDebouncedFieldChange('venue', event.target.value)}
+        />
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={categoryId} className="text-sm font-semibold text-ink">
+            Category
+          </label>
+          <select
+            id={categoryId}
+            name="category"
+            value={draft.category}
+            onChange={(event) =>
+              handleImmediateFieldChange('category', event.target.value as EventCategory | '')
+            }
+            className="min-h-[44px] w-full rounded-control border border-field-edge bg-stock px-3 py-2 text-base text-ink transition-[border-color] duration-micro ease-out"
+          >
+            <option value="">All categories</option>
+            {EVENT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Min price (₹)"
+            name="minPrice"
+            type="text"
+            inputMode="decimal"
+            placeholder="0"
+            value={draft.minPrice}
+            onChange={(event) => handleDebouncedFieldChange('minPrice', event.target.value)}
+          />
+          <Input
+            label="Max price (₹)"
+            name="maxPrice"
+            type="text"
+            inputMode="decimal"
+            placeholder="5000"
+            value={draft.maxPrice}
+            onChange={(event) => handleDebouncedFieldChange('maxPrice', event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            label="Start date"
+            name="startDate"
+            type="date"
+            value={draft.startDate}
+            onChange={(event) => handleImmediateFieldChange('startDate', event.target.value)}
+          />
+          <Input
+            label="End date"
+            name="endDate"
+            type="date"
+            value={draft.endDate}
+            onChange={(event) => handleImmediateFieldChange('endDate', event.target.value)}
+          />
+        </div>
+
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!hasAnyDraftInput && activeChips.length === 0}
+          onClick={handleClearFilters}
+          className="sm:shrink-0"
+        >
+          Clear filters
+        </Button>
+      </div>
+
+      {validationError ? (
+        <p
+          role="alert"
+          className="mt-3 rounded-control border border-cancelled-border bg-cancelled-bg px-3 py-2 text-sm font-semibold text-cancelled"
+        >
+          {validationError}
+        </p>
+      ) : null}
+
+      {activeChips.length > 0 ? (
+        <ul aria-label="Active filters" className="mt-4 flex flex-wrap gap-2">
+          {activeChips.map((chip) => (
+            <li
+              key={chip.key}
+              className="inline-flex items-center gap-1.5 rounded-control border border-rule bg-stub px-3 py-1 text-sm text-ink"
+            >
+              <span>{chip.label}</span>
+              <button
+                type="button"
+                aria-label={chip.removeLabel}
+                onClick={() => handleRemoveChip(chip.key)}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-control text-muted hover:bg-stock hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </form>
+  );
+}
